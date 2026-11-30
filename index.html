@@ -97,7 +97,7 @@ button.link{border:0;background:none;color:var(--brand);cursor:pointer;padding:2
 .banner{border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px} .banner.purple{background:var(--purple-soft);color:var(--purple)}
 .next{border-left:4px solid var(--brand);background:#faf8ff;border-radius:8px;padding:10px 12px} .next.over{border-color:var(--red);background:#fff7f6} .next .big{font-size:20px;font-weight:700}
 .sub{border-top:1px dashed var(--line);margin-top:12px;padding-top:12px}
-.tl .hs{background:#f4f8ff} .tl .hn.del{background:#fef3f2;text-decoration:line-through;color:#7a271a} .tl .del-note{font-size:12.5px;margin-top:3px} .daychip{display:block;margin:0 12px 8px;padding:8px 10px;border:1px solid var(--line,#e9eaeb);border-radius:10px;background:#fff;text-align:left;font-size:13px;cursor:pointer;width:calc(100% - 24px)} .daychip b{font-size:15px} .daychip.warn{border-color:#fdb022;background:#fffaeb} .daychip.ok{border-color:#a6f4c5;background:#ecfdf3} .daypop{margin:0 12px 8px;max-height:260px;overflow:auto;border:1px solid var(--line,#e9eaeb);border-radius:10px;background:#fff;font-size:13px} .daypop button{display:flex;justify-content:space-between;width:100%;border:0;background:none;padding:7px 10px;cursor:pointer;text-align:left} .daypop button:hover{background:#f4ecfa} .tl .hn{line-height:1.45} .tl .hn.clamp{max-height:calc(2.9em + 8px);overflow:hidden} .tl .hs.clamp{max-height:calc(4.35em + 8px)} .tl .hn-more{background:none;border:0;padding:2px 0 0;color:var(--brand,#65278a);font-weight:600;font-size:13px;cursor:pointer} .tl .it.k-log{} .tl .hn{background:#f7f6fb;border-radius:6px;padding:4px 8px;margin-top:3px;font-size:14px;white-space:pre-wrap}
+.qa-logs{border:1px solid var(--line,#e9eaeb);border-radius:10px;padding:10px 12px;margin:0 0 14px;background:#fcfbfe;font-size:14px} .qa-logs h3{font-size:14px;margin:0 0 6px} .qa-logs .lg{padding:6px 0;border-top:1px dashed #e9eaeb} .qa-logs .lg:first-of-type{border-top:0} .qa-logs .hn{white-space:pre-wrap;background:#fff;border-radius:6px;padding:4px 8px;margin-top:3px} .qa-logs .hn.del{text-decoration:line-through;color:#7a271a;background:#fef3f2} .tl .hs{background:#f4f8ff} .tl .hn.del{background:#fef3f2;text-decoration:line-through;color:#7a271a} .tl .del-note{font-size:12.5px;margin-top:3px} .daychip{display:block;margin:0 12px 8px;padding:8px 10px;border:1px solid var(--line,#e9eaeb);border-radius:10px;background:#fff;text-align:left;font-size:13px;cursor:pointer;width:calc(100% - 24px)} .daychip b{font-size:15px} .daychip.warn{border-color:#fdb022;background:#fffaeb} .daychip.ok{border-color:#a6f4c5;background:#ecfdf3} .daypop{margin:0 12px 8px;max-height:260px;overflow:auto;border:1px solid var(--line,#e9eaeb);border-radius:10px;background:#fff;font-size:13px} .daypop button{display:flex;justify-content:space-between;width:100%;border:0;background:none;padding:7px 10px;cursor:pointer;text-align:left} .daypop button:hover{background:#f4ecfa} .tl .hn{line-height:1.45} .tl .hn.clamp{max-height:calc(2.9em + 8px);overflow:hidden} .tl .hs.clamp{max-height:calc(4.35em + 8px)} .tl .hn-more{background:none;border:0;padding:2px 0 0;color:var(--brand,#65278a);font-weight:600;font-size:13px;cursor:pointer} .tl .it.k-log{} .tl .hn{background:#f7f6fb;border-radius:6px;padding:4px 8px;margin-top:3px;font-size:14px;white-space:pre-wrap}
 .mp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px} .mp-grid .card{margin:0} .mp b{font-size:22px}
 tr.dim td{opacity:.55} tr.dim td:last-child,tr.dim td:nth-last-child(2){opacity:1}
 .switch{position:relative;display:inline-block;width:38px;height:22px} .switch input{opacity:0;width:0;height:0}
@@ -427,6 +427,7 @@ table.heat th.rk.click,table.heat tfoot td[data-ht]{cursor:pointer}table.heat th
       <div class="card hide" id="qa-form">
         <h2 id="qa-title"></h2>
         <div id="qa-call" class="small muted" style="margin-bottom:10px"></div>
+        <div id="qa-logs" class="qa-logs"></div>
         <div id="qa-items"></div>
         <div class="row" style="margin-top:10px">
           <div class="f" style="max-width:260px"><label>CRM log for this call</label><select id="qa-crm"><option value="">Not checked</option><option value="true">Correct</option><option value="false">Wrong / missing</option></select></div>
@@ -2307,12 +2308,25 @@ $('#qa-list').onclick = e => {
   $('#qa-form').classList.remove('hide'); $('#qa-form').dataset.id = s.id; $('#qa-err').textContent = '';
   $('#qa-title').textContent = `Review — ${nm(s.agent_id)} · call #${s.call_id}`;
   $('#qa-call').innerHTML = `${fmtDT(s.calls?.started_at)} · customer <span class="ltr">${esc(s.calls?.customer_phone||'')}</span>· <button class="link" data-rec="${s.call_id}" data-act="open">⬇ Download recording</button>${s.calls?.summary ? '<br>' + esc(s.calls.summary) : ''}`;
+  loadQaLogs(s);
   $('#qa-items').innerHTML = QI.map(([k,l]) => `<div class="row" style="margin-bottom:6px;align-items:center"><div style="min-width:220px">${l}</div>
     <div class="seg" data-k="${k}">${[1,2,3,4,5].map(n => `<button data-v="${n}" class="${r[k]==n?'on':''}">${n}</button>`).join('')}<button data-v="na" class="${r.na_reasons?.[k]?'on':''}">N/A</button></div>
     <input class="na-reason ${r.na_reasons?.[k]?'':'hide'}" data-k="${k}" placeholder="Why N/A?" style="max-width:260px" value="${esc(r.na_reasons?.[k]||'')}"></div>`).join('');
   $('#qa-crm').value = r.crm_correct == null ? '' : String(r.crm_correct); $('#qa-comment').value = r.comment || '';
   $('#qa-form').scrollIntoView({behavior:'smooth'});
 };
+// What the same agent logged in the CRM for this customer on the day of the call, to compare with the recording
+async function loadQaLogs(s){
+  const box = $('#qa-logs'), day = fmtDay(s.calls?.started_at);
+  box.innerHTML = '<span class="small muted">Loading CRM log…</span>';
+  const { data, error } = await sb.rpc('quality_crm_logs', { p_sample: s.id });
+  if ($('#qa-form').dataset.id != String(s.id)) return;
+  if (error) return box.innerHTML = `<span class="err small">${esc(error.message)}</span>`;
+  const head = `<h3>What ${esc(nm(s.agent_id))} logged in the CRM for this customer · ${esc(day)}</h3>`;
+  if (!data.length) return box.innerHTML = head + `<div>${pill(['Nothing logged', 'p-red'])} <span class="small muted">No CRM entry by this agent for this customer that day.</span></div>`;
+  box.innerHTML = head + data.map(g => `<div class="lg"><b>${fmtTime(g.at)}</b> · ${g.kind === 'note' ? 'Note' : (g.kind === 'whatsapp' ? 'WhatsApp · ' : 'Call · ') + esc(optLabel('call_outcome', g.outcome) || g.outcome || '')}${g.reason ? ' · ' + esc(g.reason) : ''}${g.next ? ' · next ' + fmtWhen(g.next) : ''}${g.car ? ' · car: ' + esc(g.car) : ''}${g.this_call ? ' ' + pill(['Linked to this call', 'p-blue']) : ''}
+    ${g.note ? `<div class="hn${g.note_deleted ? ' del' : ''}">${esc(g.note)}</div>${g.note_deleted ? '<div class="small muted">Comment deleted</div>' : ''}` : ''}</div>`).join('');
+}
 $('#qa-call').onclick = e => { const rb = e.target.closest('[data-rec]'); if (rb) onRecording(rb); };
 $('#qa-items').onclick = e => { const b = e.target.closest('.seg button'); if (!b) return; const g = b.parentElement;
   g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
