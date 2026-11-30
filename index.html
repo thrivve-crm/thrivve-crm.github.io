@@ -1254,16 +1254,20 @@ function clampHist(root){
 async function loadMyPerf(){
   const p = { p_from: $('#mp-from').value, p_to: $('#mp-to').value, p_agent: can('performance') ? ($('#mp-agent').value || null) : null };
   $('#mp-out').innerHTML = '<p class="muted">Calculating…</p>';
-  const { data, error } = await sb.rpc('my_performance', p);
-  if (error) return $('#mp-out').innerHTML = `<p class="err">${esc(error.message)}</p>`;
+  const [{ data: d0, error }, { data: myCr }] = await Promise.all([sb.rpc('my_performance', p), sb.rpc('my_credit', p)]);
+  let data = d0;
+  if (error) { if (!/timeout/i.test(error.message) || myCr == null) return $('#mp-out').innerHTML = `<p class="err">${esc(error.message)}</p>`;
+    data = { credit: myCr, _note: 'This period is too long for the full scorecard right now (try up to two weeks). Booking credit below covers the whole period.' }; }
+  else if (myCr != null) data.credit = myCr;
   const card = (title, body, foot) => `<div class="card mp"><div class="small muted">${title}</div>${body}${foot ? `<div class="small muted mt">${foot}</div>` : ''}</div>`;
   const out = [];
   if ('shift' in data) out.push(card('Shift adherence', shiftCell(data.shift), 'Required time minus confirmed lost time. WhatsApp-duty days are not measured.'));
   if ('conversion' in data) out.push(card('Conversion to valid booking', convCell(data.conversion), 'Customers you spoke to whose 30-day window has closed.'));
   if ('followups' in data) out.push(card('Follow-up adherence', fuCell(data.followups), 'On time = you tried within the window, even if the customer did not answer.'));
   if ('quality' in data) out.push(card('Call quality & CRM accuracy', qCell(data.quality), 'From reviewed sample calls. Pending reviews do not count as zero.'));
-  if ('credit' in data) out.push(card('Booking credit', (data.credit || []).length ? (data.credit || []).map(r => `<div>${esc(r.product || '')}: ${r.delivered_share ?? 0} delivered · ${r.open_share ?? 0} open</div>`).join('') : '<span class="muted">No credited bookings</span>'));
-  $('#mp-out').innerHTML = out.length ? out.join('') : '<p class="muted">Your admin has not made any metrics visible yet.</p>';
+  if ('credit' in data) { const t = creditSum(data.credit || []), byP = [...new Set((data.credit || []).map(r => r.product))];
+    out.push(card('Booking credit', t.total ? `<div><b>${fmtN(t.total)}</b> bookings · <b class="tx-green">${fmtN(t.del)}</b> handed over · ${fmtN(t.open)} still open · <b class="tx-red">${fmtN(t.fell)}</b> fell through <span class="small muted">(rejected ${fmtN(t.rej)}, failed ${fmtN(t.fail)})</span></div><div style="margin-top:4px">Success rate <b>${t.rate == null ? '—' : t.rate + '%'}</b> <span class="small muted">of finished bookings</span></div>${byP.length > 1 ? byP.map(pd => { const x = creditSum((data.credit || []).filter(r => r.product === pd)); return `<div class="small muted">${esc(pd || '')}: ${fmtN(x.total)} · ${fmtN(x.del)} handed over · ${fmtN(x.fell)} fell through · ${x.rate == null ? '—' : x.rate + '%'}</div>`; }).join('') : ''}` : '<span class="muted">No credited bookings</span>')); }
+  $('#mp-out').innerHTML = (data._note ? `<p class="small"><span class="pill p-amber">Note</span> ${esc(data._note)}</p>` : '') + (out.length ? out.join('') : '<p class="muted">Your admin has not made any metrics visible yet.</p>');
 }
 $('#mp-go').onclick = loadMyPerf;
 
@@ -1327,7 +1331,9 @@ async function runReport(){
 }
 async function perfRows(f){
   const cols = [['agent','Agent'],['shift_adherence','Shift adherence'],['shift_detail','Shift detail'],['conversion','Conversion'],['customers','Customers (window closed)'],
-                ['followups','Follow-up adherence'],['fu_detail','On time / due'],['quality','Quality (avg /5)'],['crm','CRM accuracy']];
+                ['followups','Follow-up adherence'],['fu_detail','On time / due'],['quality','Quality (avg /5)'],['crm','CRM accuracy'],
+                ['bookings','Bookings credited'],['handed','Handed over'],['fell','Fell through (rejected / failed)'],['still_open','Still open'],['success','Success rate']];
+  const bk = cr => { const t = creditSum(cr || []); return { bookings: fmtN(t.total), handed: fmtN(t.del), fell: `${fmtN(t.fell)} (${fmtN(t.rej)} / ${fmtN(t.fail)})`, still_open: fmtN(t.open), success: t.rate == null ? '—' : t.rate + '%' }; };
   const fmt = (v, p) => v == null ? 'Insufficient data' : p ? (v * 100).toFixed(1) + '%' : v;
   const row = (id, s, c, fu, q) => ({ agent: nm(id), shift_adherence: s?.days_measured ? fmt(s.adherence, 1) : 'Insufficient data',
       shift_detail: s?.days_measured ? `${s.lost_min ?? '—'} min lost / ${s.required_min} min, ${s.days_measured} day(s)` : '',
@@ -1335,18 +1341,20 @@ async function perfRows(f){
       followups: fu?.adherence == null ? 'N/A — none due' : fmt(fu.adherence, 1), fu_detail: fu?.display || '',
       quality: q?.reviewed ? q.avg_quality : (q ? 'No reviewed calls' : ''), crm: q?.crm_checked ? fmt(q.crm_accuracy, 1) : '' });
   if (!can('performance')) {
-    const { data, error } = await sb.rpc('my_performance', { p_from: f.from, p_to: f.to });
+    const [{ data, error }, { data: myCr }] = await Promise.all([sb.rpc('my_performance', { p_from: f.from, p_to: f.to }), sb.rpc('my_credit', { p_from: f.from, p_to: f.to })]);
     if (error) return { error: error.message };
-    const vis = cols.filter(([k]) => k === 'agent' || ({ shift_adherence: 'shift', shift_detail: 'shift', conversion: 'conversion', customers: 'conversion', followups: 'followups', fu_detail: 'followups', quality: 'quality', crm: 'quality' })[k] in data);
-    const r = row(data.agent_id, data.shift, data.conversion, data.followups, data.quality);
+    if (myCr != null) data.credit = myCr;
+    const vis = cols.filter(([k]) => k === 'agent' || ({ shift_adherence: 'shift', shift_detail: 'shift', conversion: 'conversion', customers: 'conversion', followups: 'followups', fu_detail: 'followups', quality: 'quality', crm: 'quality', bookings: 'credit', handed: 'credit', fell: 'credit', still_open: 'credit', success: 'credit' })[k] in data);
+    const r = { ...row(data.agent_id, data.shift, data.conversion, data.followups, data.quality), ...('credit' in data ? bk(data.credit) : {}) };
     return { total: 1, rows: [r], columns: vis, scope: 'own' };
   }
-  const { data, error } = await sb.rpc('performance', { p_from: f.from, p_to: f.to });
-  if (error) return { error: error.message };
+  const [{ data, error }, { data: cs }] = await Promise.all([sb.rpc('performance', { p_from: f.from, p_to: f.to }), sb.rpc('credit_summary', { p_from: f.from, p_to: f.to })]);
+  if (error) return { error: /timeout/i.test(error.message) ? 'This period is too long for the full report right now — try up to two weeks.' : error.message };
+  const credit = cs?.credit || data.credit || [];
   const by = k => Object.fromEntries((data[k] || []).map(x => [x.agent_id, x]));
   const S = by('shift'), C = by('conversion'), F = by('followups'), Q = by('quality');
   const ids = AGENTS.filter(a => a.role === 'agent' && a.in_performance && a.active && (!f.agent || a.id === f.agent)).map(a => a.id);
-  const rows = ids.map(id => row(id, S[id], C[id], F[id], Q[id]));
+  const rows = ids.map(id => ({ ...row(id, S[id], C[id], F[id], Q[id]), ...bk(credit.filter(x => x.agent_id === id)) }));
   return { total: rows.length, rows, columns: cols, scope: 'admin' };
 }
 const RPFMT = { last_contact_at: fmtDT, next_at: fmtDT, created_at: fmtDT, assigned_at: fmtDT, due_at: fmtDT, attempt_at: fmtDT, logged_at: fmtDT,
@@ -2073,7 +2081,7 @@ $('#b-list').onclick = async e => {
   const [{ data: b }, { data: sug }] = await Promise.all([
     sb.from('v_bookings').select('*').eq('booking_id', id).single(), sb.rpc('suggest_attribution', { p_booking: id })]);
   BK = b; $('#b-edit').classList.remove('hide'); $('#b-err').textContent = '';
-  $('#b-title').textContent = `Booking #${id} — ${b.status_actual}${b.failure_reason ? ' — ' + b.failure_reason : ''}`;
+  $('#b-title').textContent = `Booking #${id} · ${b.customer_phone || 'no phone'}${b.customer_name ? ' (' + b.customer_name.trim() + ')' : ''} — ${b.status_actual}${b.failure_reason ? ' — ' + b.failure_reason : ''}`;
   $('#b-sugg').innerHTML = sug?.length ? `<b>Called this customer in the 30 days before the booking:</b><table><tr><th>Agent</th><th>Calls</th><th>Answered</th><th>Talk time</th><th>Last call</th></tr>${
       sug.map(s => `<tr><td>${esc(s.agent_name)}</td><td>${s.calls}</td><td>${s.answered}</td><td>${Math.round(s.talk_sec/60)} min</td><td>${fmtDT(s.last_call_at)}</td></tr>`).join('')}</table>`
     : '<p class="muted">No agent called this customer in the 30 days before the booking. Any attribution will be marked "No call on record".</p>';
@@ -2270,24 +2278,38 @@ const qCell = q => !q || !q.sampled ? '<span class="muted">No sample drawn</span
   : `${'avg_quality' in q ? `<b>${q.avg_quality ?? '—'}</b><span class="small muted"> / 5 avg</span>` : ''}${'crm_accuracy' in q ? ` · CRM <b>${pct(q.crm_accuracy)}</b>` : ''}
      <div class="small muted">${q.reviewed} reviewed of ${q.sampled}${q.pending ? ' · ' + q.pending + ' pending' : ''}${'crm_checked' in q ? ' · CRM ' + q.crm_correct + '/' + q.crm_checked : ''}</div>`;
 async function loadPerf(){
-  $('#pf-out').innerHTML = 'Calculating…';
-  const { data, error } = await sb.rpc('performance', { p_from: $('#pf-from').value, p_to: $('#pf-to').value });
-  if (error) return $('#pf-out').innerHTML = `<p class="err">${esc(error.message)}</p>`;
+  $('#pf-out').innerHTML = 'Calculating…'; $('#pf-credit').innerHTML = 'Calculating…';
+  const ids = AGENTS.filter(a => a.role === 'agent' && a.in_performance && a.active && inTeam(a, $('#pf-team').value)).map(a => a.id);
+  const range = { p_from: $('#pf-from').value, p_to: $('#pf-to').value };
+  // booking credit is quick and loads on its own, so it shows even if the full scorecard takes too long
+  sb.rpc('credit_summary', range).then(({ data: cd, error: ce }) => ce ? $('#pf-credit').innerHTML = `<p class="err">${esc(ce.message)}</p>` : renderCredit(cd.credit || [], ids));
+  const { data, error } = await sb.rpc('performance', range);
+  if (error) return $('#pf-out').innerHTML = `<p class="err">${esc(/timeout/i.test(error.message) ? 'This period is too long for the full scorecard right now — try up to two weeks. Booking credit below still covers the whole period.' : error.message)}</p>`;
   const by = (arr) => Object.fromEntries((arr||[]).map(r => [r.agent_id, r]));
   const S = by(data.shift), C = by(data.conversion), F = by(data.followups), Q = by(data.quality);
   const u = data.unattributed || {total:0, unattributed:0};
   $('#pf-banner').innerHTML = u.unattributed ? `<p class="small"><span class="pill p-amber">Partial</span> ${u.unattributed} of ${u.total} bookings in this period are not attributed yet — conversion and booking credit will rise as they are attributed.</p>` : '';
-  const ids = AGENTS.filter(a => a.role === 'agent' && a.in_performance && a.active && inTeam(a, $('#pf-team').value)).map(a => a.id);
   $('#pf-out').innerHTML = `<table><thead><tr><th>Agent</th><th>1 · Shift adherence</th><th>2 · Conversion to valid booking</th><th>3 · Follow-up adherence</th><th>4 · Call quality & CRM accuracy</th></tr></thead><tbody>${
     ids.map(id => `<tr><td><b>${esc(nm(id))}</b>${teamOf(id) ? `<div class="small muted">${esc(teamLabel(teamOf(id)))}</div>` : ''}</td><td>${shiftCell(S[id])}</td><td>${convCell(C[id])}</td><td>${fuCell(F[id])}</td><td>${qCell(Q[id])}</td></tr>`).join('')}</tbody></table>`;
-  const cr = data.credit || [];
-  $('#pf-credit').innerHTML = cr.length ? `<table><thead><tr><th>Agent</th><th>Product</th><th>Open</th><th>Delivered</th><th>Failed at supplier</th><th>Rejected at review</th><th>Under review</th><th>Without a call on record</th></tr></thead><tbody>${
-    cr.filter(r => ids.includes(r.agent_id)).map(r => `<tr><td>${esc(nm(r.agent_id))}</td><td class="small">${esc(r.product||'')}</td><td>${r.open_share ?? 0}</td><td>${r.delivered_share ?? 0}</td><td>${r.failed_share ?? 0}</td><td>${r.rejected_review_share ?? 0}</td><td>${r.pending_review_share ?? 0}</td><td>${r.without_call_evidence ?? 0}</td></tr>`).join('')}</tbody></table>
-    <p class="small muted">A rejection at review or a supplier failure is shown for context and is not counted against the agent.</p>` : '<p class="muted">No attributed bookings in this period.</p>';
+}
+function renderCredit(all, ids){
+  const cr = all.filter(r => ids.includes(r.agent_id)), cIds = [...new Set(cr.map(r => r.agent_id))];
+  const crRows = cIds.map(id => ({ id, t: creditSum(cr.filter(r => r.agent_id === id)), lto: creditSum(cr.filter(r => r.agent_id === id && r.product === 'Lease To Own')), rent: creditSum(cr.filter(r => r.agent_id === id && r.product !== 'Lease To Own')) })).sort((a, b) => b.t.total - a.t.total);
+  $('#pf-credit').innerHTML = cr.length ? `<table><thead><tr><th>Agent</th><th>Bookings</th><th>Handed over</th><th>Still open</th><th>Rejected at review</th><th>Failed at supplier</th><th>Fell through</th><th>Success rate</th><th>Lease To Own · Rent</th><th>Without a call on record</th></tr></thead><tbody>${
+    crRows.map(({ id, t, lto, rent }) => `<tr><td><b>${esc(nm(id))}</b></td><td><b>${fmtN(t.total)}</b></td><td class="tx-green">${fmtN(t.del)}</td><td>${fmtN(t.open)}</td><td>${fmtN(t.rej)}</td><td>${fmtN(t.fail)}</td><td class="tx-red">${fmtN(t.fell)}</td><td><b>${t.rate == null ? '—' : t.rate + '%'}</b></td>
+      <td class="small">${lto.total ? 'LTO ' + fmtN(lto.del) + '/' + fmtN(lto.del + lto.fell) + (lto.rate == null ? '' : ' (' + lto.rate + '%)') : ''}${lto.total && rent.total ? ' · ' : ''}${rent.total ? 'Rent ' + fmtN(rent.del) + '/' + fmtN(rent.del + rent.fell) + (rent.rate == null ? '' : ' (' + rent.rate + '%)') : ''}</td><td>${fmtN(t.nocall)}</td></tr>`).join('')}</tbody></table>
+    <p class="small muted">Shared bookings count as the agent's share. Fell through = rejected at review + failed at supplier. Success rate = handed over ÷ (handed over + fell through); bookings still open are not counted until they finish.</p>` : '<p class="muted">No attributed bookings in this period.</p>';
 }
 $('#pf-go').onclick = loadPerf; $('#pf-team').onchange = loadPerf;
 
 // ---------------- quality (admin) ----------------
+// Booking credit totals: handed over vs fell through (rejected at review / failed at supplier) vs still open
+function creditSum(rows){
+  const n = k => rows.reduce((s, r) => s + (+r[k] || 0), 0);
+  const del = n('delivered_share'), open = n('open_share') + n('pending_review_share'), rej = n('rejected_review_share'), fail = n('failed_share'), fell = rej + fail;
+  return { del, open, rej, fail, fell, total: del + open + fell, nocall: n('without_call_evidence'), rate: del + fell > 0 ? Math.round(del / (del + fell) * 1000) / 10 : null };
+}
+const fmtN = x => (Math.round((+x || 0) * 10) / 10).toString();
 const QI = [['opening','Opening'],['needs','Understanding the need'],['offer','Explaining the offer'],['objections','Handling objections'],['closing','Closing / agreeing the next step']];
 let QS = null;
 async function loadQuality(){
