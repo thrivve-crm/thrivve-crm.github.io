@@ -84,6 +84,11 @@ h1{font-size:22px;margin:0;letter-spacing:-.01em}
 .btn.saving{opacity:.75;cursor:progress} .btn.saving::before{content:"";display:inline-block;width:11px;height:11px;margin-right:6px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-1px}
 .btn.ok{background:var(--green)!important;color:#fff!important;border-color:var(--green)!important} .btn.bad{outline:2px solid var(--red)}
 @keyframes spin{to{transform:rotate(360deg)}}
+.ld{display:flex;align-items:center;gap:14px;padding:18px 16px;border:1px dashed var(--line,#e4e0ee);border-radius:12px;background:var(--card,#fff);margin:6px 0}
+.ld-ring{width:30px;height:30px;flex:none;border-radius:50%;border:3px solid #e9e4f5;border-top-color:var(--brand);animation:spin .9s linear infinite}
+.ld-msg{font-weight:600} .ld-sub{font-size:13px;color:var(--muted,#6b6880);margin-top:2px}
+.ld-bar{height:4px;border-radius:4px;background:#efebf7;overflow:hidden;margin-top:8px;width:min(320px,60vw)} .ld-bar i{display:block;height:100%;width:35%;background:var(--brand);border-radius:4px;animation:ldslide 1.4s ease-in-out infinite}
+@keyframes ldslide{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
 button.link{border:0;background:none;color:var(--brand);cursor:pointer;padding:2px 4px;font-size:13px;text-decoration:underline} button.link:disabled{color:#c9c4d8;cursor:default;text-decoration:none}
 .quick{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
 .filters .f{min-width:140px}
@@ -1250,14 +1255,19 @@ function clampHist(root){
   });
 }
 
+// ---------------- Loading indicator for slow reports ----------------
+const LD_TIPS = ['Reading shift and call data…', 'Matching calls to bookings…', 'Adding up follow-ups and quality reviews…', 'Long periods can take up to 30 seconds — still working…'];
+function loader(msg){ return `<div class="ld" data-start="${Date.now()}"><div class="ld-ring"></div><div><div class="ld-msg">${esc(msg)}</div><div class="ld-sub"><span class="ld-tip">${LD_TIPS[0]}</span> · <span class="ld-t">0s</span></div><div class="ld-bar"><i></i></div></div></div>`; }
+setInterval(() => document.querySelectorAll('.ld[data-start]').forEach(el => { const s = Math.floor((Date.now() - +el.dataset.start) / 1000); el.querySelector('.ld-t').textContent = s + 's'; el.querySelector('.ld-tip').textContent = LD_TIPS[Math.min(LD_TIPS.length - 1, Math.floor(s / 4))]; }), 1000);
+
 // ---------------- My performance ----------------
 async function loadMyPerf(){
   const p = { p_from: $('#mp-from').value, p_to: $('#mp-to').value, p_agent: can('performance') ? ($('#mp-agent').value || null) : null };
-  $('#mp-out').innerHTML = '<p class="muted">Calculating…</p>';
+  $('#mp-out').innerHTML = loader('Calculating performance for this period');
   const [{ data: d0, error }, { data: myCr }] = await Promise.all([sb.rpc('my_performance', p), sb.rpc('my_credit', p)]);
   let data = d0;
   if (error) { if (!/timeout/i.test(error.message) || myCr == null) return $('#mp-out').innerHTML = `<p class="err">${esc(error.message)}</p>`;
-    data = { credit: myCr, _note: 'This period is too long for the full scorecard right now (try up to two weeks). Booking credit below covers the whole period.' }; }
+    data = { credit: myCr, _note: 'The full scorecard took longer than 30 seconds for this period. Try a shorter period; booking credit below covers the whole period.' }; }
   else if (myCr != null) data.credit = myCr;
   const card = (title, body, foot) => `<div class="card mp"><div class="small muted">${title}</div>${body}${foot ? `<div class="small muted mt">${foot}</div>` : ''}</div>`;
   const out = [];
@@ -1316,7 +1326,7 @@ function rpParams(){
 }
 async function runReport(){
   const { f, sort } = rpParams(), st = RP.st;
-  $('#rp-out').innerHTML = '<p class="muted">Loading…</p>';
+  $('#rp-out').innerHTML = loader(RP.type === 'performance' ? 'Building the performance report' : 'Loading the report');
   const t0 = performance.now();
   if (RP.type === 'performance') {
     const res = await perfRows(f);
@@ -1349,7 +1359,7 @@ async function perfRows(f){
     return { total: 1, rows: [r], columns: vis, scope: 'own' };
   }
   const [{ data, error }, { data: cs }] = await Promise.all([sb.rpc('performance', { p_from: f.from, p_to: f.to }), sb.rpc('credit_summary', { p_from: f.from, p_to: f.to })]);
-  if (error) return { error: /timeout/i.test(error.message) ? 'This period is too long for the full report right now — try up to two weeks.' : error.message };
+  if (error) return { error: /timeout/i.test(error.message) ? 'The report took longer than 30 seconds for this period — try a shorter period.' : error.message };
   const credit = cs?.credit || data.credit || [];
   const by = k => Object.fromEntries((data[k] || []).map(x => [x.agent_id, x]));
   const S = by('shift'), C = by('conversion'), F = by('followups'), Q = by('quality');
@@ -2278,13 +2288,13 @@ const qCell = q => !q || !q.sampled ? '<span class="muted">No sample drawn</span
   : `${'avg_quality' in q ? `<b>${q.avg_quality ?? '—'}</b><span class="small muted"> / 5 avg</span>` : ''}${'crm_accuracy' in q ? ` · CRM <b>${pct(q.crm_accuracy)}</b>` : ''}
      <div class="small muted">${q.reviewed} reviewed of ${q.sampled}${q.pending ? ' · ' + q.pending + ' pending' : ''}${'crm_checked' in q ? ' · CRM ' + q.crm_correct + '/' + q.crm_checked : ''}</div>`;
 async function loadPerf(){
-  $('#pf-out').innerHTML = 'Calculating…'; $('#pf-credit').innerHTML = 'Calculating…';
+  $('#pf-out').innerHTML = loader('Calculating the team scorecard'); $('#pf-credit').innerHTML = loader('Adding up booking credit');
   const ids = AGENTS.filter(a => a.role === 'agent' && a.in_performance && a.active && inTeam(a, $('#pf-team').value)).map(a => a.id);
   const range = { p_from: $('#pf-from').value, p_to: $('#pf-to').value };
   // booking credit is quick and loads on its own, so it shows even if the full scorecard takes too long
   sb.rpc('credit_summary', range).then(({ data: cd, error: ce }) => ce ? $('#pf-credit').innerHTML = `<p class="err">${esc(ce.message)}</p>` : renderCredit(cd.credit || [], ids));
   const { data, error } = await sb.rpc('performance', range);
-  if (error) return $('#pf-out').innerHTML = `<p class="err">${esc(/timeout/i.test(error.message) ? 'This period is too long for the full scorecard right now — try up to two weeks. Booking credit below still covers the whole period.' : error.message)}</p>`;
+  if (error) return $('#pf-out').innerHTML = `<p class="err">${esc(/timeout/i.test(error.message) ? 'The scorecard took longer than 30 seconds. Try a shorter period; booking credit below still covers the whole period.' : error.message)}</p>`;
   const by = (arr) => Object.fromEntries((arr||[]).map(r => [r.agent_id, r]));
   const S = by(data.shift), C = by(data.conversion), F = by(data.followups), Q = by(data.quality);
   const u = data.unattributed || {total:0, unattributed:0};
