@@ -470,6 +470,8 @@ table.heat th.rk.click,table.heat tfoot td[data-ht]{cursor:pointer}table.heat th
         <div class="row">
           <div class="f"><label>From</label><input type="date" id="b-from"></div><div class="f"><label>To</label><input type="date" id="b-to"></div>
           <div class="f"><label>Show</label><select id="b-filter"><option value="un">Unattributed</option><option value="all">All</option></select></div>
+          <div class="f"><label>Product</label><select id="b-product"><option value="">All products</option><option value="Lease To Own">Lease To Own</option><option value="Rent Car">Rent</option></select></div>
+          <div class="f"><label>Status</label><select id="b-status"><option value="">All statuses</option><option value="Booking Pending Review">Pending review</option><option value="Pending Vehicle Authorization">Awaiting vehicle authorization</option><option value="Vehicle Pickup Finished">Car handed over</option><option value="Booking Terminated">Terminated</option><option value="Vehicle Authorization Failed">Vehicle authorization failed</option><option value="Vehicle Pickup Failed">Pickup failed</option><option value="Booking Rejected">Rejected</option></select></div>
           <button class="btn" id="b-go">Show</button></div>
         <div id="b-sum" class="kpis" style="margin-top:12px"></div>
         <div class="tbl" id="b-list" style="margin-top:12px"></div><div id="b-pg"></div>
@@ -2023,7 +2025,8 @@ $('#fa-go').onclick = loadAdherence;
 let BK = null; const BKP = { page: 0, size: pgSize() };
 async function loadBookings(){
   const from = $('#b-from').value, to = addDays($('#b-to').value, 1), un = $('#b-filter').value === 'un';
-  const base = (sel = 'booking_id', opt) => sb.from('v_bookings').select(sel, opt).gte('created_at', from).lt('created_at', to);
+  const prod = $('#b-product').value, st = $('#b-status').value;
+  const base = (sel = 'booking_id', opt) => { let x = sb.from('v_bookings').select(sel, opt).gte('created_at', from).lt('created_at', to); if (prod) x = x.eq('product', prod); if (st) x = x.eq('status_actual', st); return x; };
   const cnt = q => q.then(r => r.count ?? 0);
   let q = base('booking_id,status_actual,validity,outcome,product,customer_phone,customer_name,vehicle_model,created_at,attributed_share,attribution', { count: 'exact' });
   if (un) q = q.eq('attributed_share', 0);
@@ -2040,11 +2043,11 @@ async function loadBookings(){
   const O = {open:['Open','p-blue'], delivered:['Delivered','p-green'], failed:['Failed at supplier','p-red'], none:['—','p-gray'], unmapped:['?','p-gray']};
   $('#b-list').innerHTML = `<table><thead><tr><th>#</th><th>Created</th><th>Customer</th><th>Product</th><th>Validity</th><th>Outcome</th><th>Attribution</th></tr></thead><tbody>${
     rows.map(b => `<tr class="click" data-id="${b.booking_id}"><td>${b.booking_id}</td><td class="small">${fmtDT(b.created_at)}</td><td>${esc(b.customer_name||'')}<div class="small muted ltr">${esc(b.customer_phone||'')}</div></td>
-      <td class="small">${esc(b.product||'')}<div class="muted">${esc(b.vehicle_model||'')}</div></td><td>${pill(V[b.validity])}</td><td>${pill(O[b.outcome])}</td>
+      <td class="small">${esc(b.product||'')}<div class="muted">${esc(b.vehicle_model||'')}</div><div class="muted">${esc(b.status_actual||'')}</div></td><td>${pill(V[b.validity])}</td><td>${pill(O[b.outcome])}</td>
       <td class="small">${(b.attribution||[]).map(x => `${esc(AGENTS.find(a=>a.id===x.agent_id)?.name)} ${Math.round(x.share*100)}%${x.has_call_evidence ? '' : ' <span class="pill p-amber">No call on record</span>'}`).join('<br>') || '<span class="pill p-gray">Unattributed</span>'}</td></tr>`).join('')}</tbody></table>`;
   pager($('#b-pg'), BKP, count ?? 0, loadBookings);
 }
-$('#b-go').onclick = () => { BKP.page = 0; loadBookings(); }; $('#b-filter').onchange = () => { BKP.page = 0; loadBookings(); };
+$('#b-go').onclick = () => { BKP.page = 0; loadBookings(); }; $('#b-filter').onchange = $('#b-product').onchange = $('#b-status').onchange = () => { BKP.page = 0; loadBookings(); };
 $('#b-list').onclick = async e => {
   const tr = e.target.closest('tr[data-id]'); if (!tr) return;
   const id = Number(tr.dataset.id);
