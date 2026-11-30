@@ -419,9 +419,9 @@ table.heat th.rk.click,table.heat tfoot td[data-ht]{cursor:pointer}table.heat th
       <div class="bar"><div><h1>Quality</h1><div class="small muted">Review the daily call sample and check that the CRM matches what was said.</div></div></div>
       <div class="card">
         
-        <div class="row"><div class="f" style="max-width:220px"><label>Day</label><input type="date" id="qa-day"></div>
+        <div class="row"><div class="f" style="max-width:220px"><label>Day</label><input type="date" id="qa-day"></div><div class="f" style="max-width:220px"><label>Team</label><select id="qa-team"></select></div>
           <button class="btn ghost" id="qa-show">Show</button><button class="btn" id="qa-draw">Draw sample for this day</button></div>
-        <p class="small muted">3 random answered calls per agent, each with at least 30 seconds of talk time. Once drawn, the sample for a day never changes. Unreviewed calls stay pending and do not count as zero.</p>
+        <p class="small muted">3 answered calls per agent of different lengths: one long (5 min+), one medium (2–5 min) and one short (30 s – 2 min), when the agent has them. Once drawn, the sample for a day never changes. Unreviewed calls stay pending and do not count as zero.</p>
         <div id="qa-list"></div>
       </div>
       <div class="card hide" id="qa-form">
@@ -2269,29 +2269,51 @@ const QI = [['opening','Opening'],['needs','Understanding the need'],['offer','E
 let QS = null;
 async function loadQuality(){
   const day = $('#qa-day').value;
-  const { data, error } = await sb.from('quality_samples').select('id,agent_id,call_id,sample_date,quality_reviews(*),calls(started_at,handling_sec,customer_phone,recording_url,summary)').eq('sample_date', day).order('agent_id');
+  let { data, error } = await sb.from('quality_samples').select('id,agent_id,call_id,sample_date,quality_reviews(*),calls(started_at,handling_sec,customer_phone,recording_url,summary)').eq('sample_date', day).order('agent_id');
   if (error) return $('#qa-list').innerHTML = `<p class="err">${esc(error.message)}</p>`;
+  if (!$('#qa-team').innerHTML) { $('#qa-team').innerHTML = teamFilterOpts(); try { $('#qa-team').value = localStorage.getItem('qa-team') || ''; } catch {} }
+  const tf = $('#qa-team').value, all = data; data = data.filter(s => inTeam(AGENTS.find(a => a.id === s.agent_id) || {}, tf));
   $('#qa-list').innerHTML = data.length ? `<table><thead><tr><th>Agent</th><th>Call</th><th>Time</th><th>Talk</th><th>Recording</th><th>Review</th></tr></thead><tbody>${
     data.map(s => { const r = Array.isArray(s.quality_reviews) ? s.quality_reviews[0] : s.quality_reviews; return `<tr class="click" data-id="${s.id}"><td>${esc(nm(s.agent_id))}</td><td class="small">#${s.call_id}</td><td class="small">${fmtDT(s.calls?.started_at)}</td><td class="small">${Math.round((s.calls?.handling_sec||0)/60*10)/10} min</td>
-      <td class="small">${s.calls?.recording_url ? `<a href="${esc(s.calls.recording_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Listen</a>` : '—'}</td>
-      <td>${r ? pill(['Reviewed','p-green']) : pill(['Pending','p-amber'])}</td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">No sample for this day yet. Press "Draw sample for this day".</p>';
+      <td class="small"><button class="link small" data-rec="${s.call_id}" data-act="open">⬇ Download</button> · <button class="link small" data-rec="${s.call_id}" data-act="copy">Copy link</button></td>
+      <td>${r ? pill(['Reviewed','p-green']) : pill(['Pending','p-amber'])}</td></tr>`; }).join('')}</tbody></table>` : `<p class="muted">${all.length ? 'No calls for this team in this day\'s sample.' : 'No sample for this day yet. Press "Draw sample for this day".'}</p>`;
   QS = data;
 }
 $('#qa-show').onclick = loadQuality; $('#qa-day').onchange = loadQuality;
+$('#qa-team').onchange = () => { try { localStorage.setItem('qa-team', $('#qa-team').value); } catch {} loadQuality(); };
+// Recording: ask our "recording" function for a short-lived Maqsam link, then open it (download) or copy it
+async function recordingLink(id){
+  const { data: { session } } = await sb.auth.getSession();
+  const res = await fetch(CFG.url + '/functions/v1/recording', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.key, Authorization: 'Bearer ' + (session?.access_token || '') }, body: JSON.stringify({ call_id: id }) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.url) throw new Error(j.error || 'Could not get the recording');
+  return j.url;
+}
+async function onRecording(b){
+  const w = b.dataset.act === 'open' ? window.open('', '_blank') : null; const t = b.textContent; b.textContent = '…'; b.disabled = true;
+  try {
+    const url = await recordingLink(b.dataset.rec);
+    if (w) { w.location.href = url; }
+    else { try { await navigator.clipboard.writeText(url); toast('Link copied — it works for a limited time'); } catch { toast('Could not copy — use Download instead'); } }
+  } catch (err) { if (w) w.close(); toast(err.message); }
+  finally { b.textContent = t; b.disabled = false; }
+}
 $('#qa-draw').onclick = async () => { const { data, error } = await sb.rpc('draw_quality_sample', { p_date: $('#qa-day').value });
   if (error) return toast(error.message); toast(data ? `${data} calls drawn` : 'Sample already drawn for this day (it does not change)'); loadQuality(); };
 $('#qa-list').onclick = e => {
+  const rb = e.target.closest('[data-rec]'); if (rb) { e.stopPropagation(); return onRecording(rb); }
   const tr = e.target.closest('tr[data-id]'); if (!tr) return; const s = QS.find(x => x.id == tr.dataset.id); if (!s) return;
   const r = (Array.isArray(s.quality_reviews) ? s.quality_reviews[0] : s.quality_reviews) || {};
   $('#qa-form').classList.remove('hide'); $('#qa-form').dataset.id = s.id; $('#qa-err').textContent = '';
   $('#qa-title').textContent = `Review — ${nm(s.agent_id)} · call #${s.call_id}`;
-  $('#qa-call').innerHTML = `${fmtDT(s.calls?.started_at)} · customer <span class="ltr">${esc(s.calls?.customer_phone||'')}</span>${s.calls?.recording_url ? ` · <a href="${esc(s.calls.recording_url)}" target="_blank" rel="noopener">Listen to recording</a>` : ''}${s.calls?.summary ? '<br>' + esc(s.calls.summary) : ''}`;
+  $('#qa-call').innerHTML = `${fmtDT(s.calls?.started_at)} · customer <span class="ltr">${esc(s.calls?.customer_phone||'')}</span>· <button class="link" data-rec="${s.call_id}" data-act="open">⬇ Download recording</button>${s.calls?.summary ? '<br>' + esc(s.calls.summary) : ''}`;
   $('#qa-items').innerHTML = QI.map(([k,l]) => `<div class="row" style="margin-bottom:6px;align-items:center"><div style="min-width:220px">${l}</div>
     <div class="seg" data-k="${k}">${[1,2,3,4,5].map(n => `<button data-v="${n}" class="${r[k]==n?'on':''}">${n}</button>`).join('')}<button data-v="na" class="${r.na_reasons?.[k]?'on':''}">N/A</button></div>
     <input class="na-reason ${r.na_reasons?.[k]?'':'hide'}" data-k="${k}" placeholder="Why N/A?" style="max-width:260px" value="${esc(r.na_reasons?.[k]||'')}"></div>`).join('');
   $('#qa-crm').value = r.crm_correct == null ? '' : String(r.crm_correct); $('#qa-comment').value = r.comment || '';
   $('#qa-form').scrollIntoView({behavior:'smooth'});
 };
+$('#qa-call').onclick = e => { const rb = e.target.closest('[data-rec]'); if (rb) onRecording(rb); };
 $('#qa-items').onclick = e => { const b = e.target.closest('.seg button'); if (!b) return; const g = b.parentElement;
   g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   $(`#qa-items .na-reason[data-k="${g.dataset.k}"]`).classList.toggle('hide', b.dataset.v !== 'na'); };
