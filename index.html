@@ -417,6 +417,7 @@ table.heat th.rk.click,table.heat tfoot td[data-ht]{cursor:pointer}table.heat th
         <div id="pf-out"></div>
       </div>
       <div class="card"><h3 style="margin-top:0">Booking credit (attributed shares)</h3><div id="pf-credit"></div></div>
+      <div class="card"><h3 style="margin-top:0">Away beyond breaks</h3><p class="small muted" style="margin-top:0">Shift time with no call, no ringing and not Available (Away or logged out), minus the allowed break and after-call time and minus work documented in the CRM. WhatsApp-duty days and days without full Maqsam data are not counted.</p><div id="pf-away"></div></div>
     </section>
 
     <!-- QUALITY (admin) -->
@@ -1264,7 +1265,7 @@ setInterval(() => document.querySelectorAll('.ld[data-start]').forEach(el => { c
 async function loadMyPerf(){
   const p = { p_from: $('#mp-from').value, p_to: $('#mp-to').value, p_agent: can('performance') ? ($('#mp-agent').value || null) : null };
   $('#mp-out').innerHTML = loader('Calculating performance for this period');
-  const [{ data: d0, error }, { data: myCr }] = await Promise.all([sb.rpc('my_performance', p), sb.rpc('my_credit', p)]);
+  const [{ data: d0, error }, { data: myCr }, { data: myAw }] = await Promise.all([sb.rpc('my_performance', p), sb.rpc('my_credit', p), sb.rpc('away_summary', { p_from: p.p_from, p_to: p.p_to, p_agent: p.p_agent })]);
   let data = d0;
   if (error) { if (!/timeout/i.test(error.message) || myCr == null) return $('#mp-out').innerHTML = `<p class="err">${esc(error.message)}</p>`;
     data = { credit: myCr, _note: 'The full scorecard took longer than 30 seconds for this period. Try a shorter period; booking credit below covers the whole period.' }; }
@@ -1275,6 +1276,8 @@ async function loadMyPerf(){
   if ('conversion' in data) out.push(card('Conversion to valid booking', convCell(data.conversion), 'Customers you spoke to whose 30-day window has closed.'));
   if ('followups' in data) out.push(card('Follow-up adherence', fuCell(data.followups), 'On time = you tried within the window, even if the customer did not answer.'));
   if ('quality' in data) out.push(card('Call quality & CRM accuracy', qCell(data.quality), 'From reviewed sample calls. Pending reviews do not count as zero.'));
+  const aw = (myAw || []).find(r => r.agent_id === (p.p_agent || ME?.id)) || (myAw || [])[0];
+  if (aw) out.push(card('Away beyond breaks', `<b class="${aw.over_min > 0 ? 'tx-red' : ''}">${minH(aw.over_min)}</b> over the allowance <span class="small muted">· ${minH(+aw.avg_over_per_day)} a day on average</span><div class="small muted">Away with no work ${minH(aw.away_min)} · allowed ${minH(aw.allowance_min)} · documented in CRM ${minH(aw.documented_min)} · ${aw.days_over_30} of ${aw.days_measured} days over 30 min</div>`, 'Shift time with no call, no ringing and not Available, beyond the break and after-call allowance.'));
   if ('credit' in data) { const t = creditSum(data.credit || []), byP = [...new Set((data.credit || []).map(r => r.product))];
     out.push(card('Booking credit', t.total ? `<div><b>${fmtN(t.total)}</b> bookings · <b class="tx-green">${fmtN(t.del)}</b> handed over · ${fmtN(t.open)} still open · <b class="tx-red">${fmtN(t.fell)}</b> fell through <span class="small muted">(rejected ${fmtN(t.rej)}, failed ${fmtN(t.fail)})</span></div><div style="margin-top:4px">Success rate <b>${t.rate == null ? '—' : t.rate + '%'}</b> <span class="small muted">of finished bookings</span></div>${byP.length > 1 ? byP.map(pd => { const x = creditSum((data.credit || []).filter(r => r.product === pd)); return `<div class="small muted">${esc(pd || '')}: ${fmtN(x.total)} · ${fmtN(x.del)} handed over · ${fmtN(x.fell)} fell through · ${x.rate == null ? '—' : x.rate + '%'}</div>`; }).join('') : ''}` : '<span class="muted">No credited bookings</span>')); }
   $('#mp-out').innerHTML = (data._note ? `<p class="small"><span class="pill p-amber">Note</span> ${esc(data._note)}</p>` : '') + (out.length ? out.join('') : '<p class="muted">Your admin has not made any metrics visible yet.</p>');
@@ -2292,6 +2295,8 @@ async function loadPerf(){
   const ids = AGENTS.filter(a => a.role === 'agent' && a.in_performance && a.active && inTeam(a, $('#pf-team').value)).map(a => a.id);
   const range = { p_from: $('#pf-from').value, p_to: $('#pf-to').value };
   // booking credit is quick and loads on its own, so it shows even if the full scorecard takes too long
+  $('#pf-away').innerHTML = loader('Measuring away time');
+  sb.rpc('away_summary', range).then(({ data: aw, error: ae }) => $('#pf-away').innerHTML = ae ? `<p class="err">${esc(/timeout/i.test(ae.message) ? 'This took longer than 30 seconds — try a shorter period.' : ae.message)}</p>` : renderAway(aw || [], ids));
   sb.rpc('credit_summary', range).then(({ data: cd, error: ce }) => ce ? $('#pf-credit').innerHTML = `<p class="err">${esc(ce.message)}</p>` : renderCredit(cd.credit || [], ids));
   const { data, error } = await sb.rpc('performance', range);
   if (error) return $('#pf-out').innerHTML = `<p class="err">${esc(/timeout/i.test(error.message) ? 'The scorecard took longer than 30 seconds. Try a shorter period; booking credit below still covers the whole period.' : error.message)}</p>`;
@@ -2301,6 +2306,18 @@ async function loadPerf(){
   $('#pf-banner').innerHTML = u.unattributed ? `<p class="small"><span class="pill p-amber">Partial</span> ${u.unattributed} of ${u.total} bookings in this period are not attributed yet — conversion and booking credit will rise as they are attributed.</p>` : '';
   $('#pf-out').innerHTML = `<table><thead><tr><th>Agent</th><th>1 · Shift adherence</th><th>2 · Conversion to valid booking</th><th>3 · Follow-up adherence</th><th>4 · Call quality & CRM accuracy</th></tr></thead><tbody>${
     ids.map(id => `<tr><td><b>${esc(nm(id))}</b>${teamOf(id) ? `<div class="small muted">${esc(teamLabel(teamOf(id)))}</div>` : ''}</td><td>${shiftCell(S[id])}</td><td>${convCell(C[id])}</td><td>${fuCell(F[id])}</td><td>${qCell(Q[id])}</td></tr>`).join('')}</tbody></table>`;
+}
+const minH = m => m == null ? '—' : m >= 60 ? `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, '0')}m` : `${Math.round(m)}m`;
+function renderAway(rows, ids){
+  const by = Object.fromEntries(rows.map(r => [r.agent_id, r]));
+  const list = ids.map(id => by[id] ? { id, ...by[id] } : null).filter(Boolean).sort((a, b) => (b.avg_over_per_day || 0) - (a.avg_over_per_day || 0));
+  if (!list.length) return '<p class="muted">No measured shift days in this period.</p>';
+  const mx = Math.max(1, ...list.map(r => +r.avg_over_per_day || 0));
+  return `<div class="tbl"><table><thead><tr><th>Agent</th><th>Days measured</th><th>Away (no work)</th><th>Allowed (break + after-call)</th><th>Documented in CRM</th><th>Over the allowance</th><th style="min-width:180px">Average over per day</th><th>Days over 30 min</th><th>Worst day</th><th>Late start · early leave</th></tr></thead><tbody>${
+    list.map(r => `<tr><td><b>${esc(nm(r.id))}</b></td><td>${r.days_measured}</td><td>${minH(r.away_min)}</td><td class="muted">${minH(r.allowance_min)}</td><td class="muted">${minH(r.documented_min)}</td>
+      <td><b class="${r.over_min > 0 ? 'tx-red' : ''}">${minH(r.over_min)}</b><div class="small muted">${r.shift_min ? Math.round(r.over_min / r.shift_min * 1000) / 10 : 0}% of shift time</div></td>
+      <td><b>${minH(+r.avg_over_per_day)}</b><div style="background:#efebf7;border-radius:4px;height:6px;margin-top:4px"><div style="width:${Math.round((+r.avg_over_per_day || 0) / mx * 100)}%;height:100%;background:var(--red,#d92d20);border-radius:4px"></div></div></td>
+      <td>${r.days_over_30} <span class="small muted">of ${r.days_measured}</span></td><td class="small">${r.worst_over_min ? fmtDay(r.worst_day) + ' · ' + minH(r.worst_over_min) : '—'}</td><td class="small muted">${minH(r.late_min)} · ${minH(r.early_min)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function renderCredit(all, ids){
   const cr = all.filter(r => ids.includes(r.agent_id)), cIds = [...new Set(cr.map(r => r.agent_id))];
@@ -2320,7 +2337,14 @@ function creditSum(rows){
   return { del, open, rej, fail, fell, total: del + open + fell, nocall: n('without_call_evidence'), rate: del + fell > 0 ? Math.round(del / (del + fell) * 1000) / 10 : null };
 }
 const fmtN = x => (Math.round((+x || 0) * 10) / 10).toString();
-const QI = [['opening','Opening'],['needs','Understanding the need'],['offer','Explaining the offer'],['objections','Handling objections'],['closing','Closing / agreeing the next step']];
+const QI = [
+  ['opening','1 · Opening','Greets by name, says who they are and why they call, in the first 30 seconds. Calm and focused, no stumbling.'],
+  ['needs','2 · Discovery','Asks 2–3 questions before offering anything: use, budget, timing, why they came to the app. Checks eligibility (fines, licence, age, service suspension) right after the need.'],
+  ['offer','3 · Offer','Offers only the product that fits the need, and says what the payment includes (insurance, maintenance, replacement car). Uber is optional — credit it only when it fits a driver customer.'],
+  ['objections','4 · Objection handling','Listens without interrupting, acknowledges, finds the real reason, answers with one clear fact, checks it is settled. Does not give up at "I\u2019ll think about it".'],
+  ['closing','5 · Close','Ends with a clear next step: a booking now, or a callback with a day and time the customer chose. Does not just offer to "send it on WhatsApp".'],
+  ['accuracy','Accurate information','Everything said is correct: terms, conditions, coverage, where maintenance is available. Says "I\u2019ll check" instead of guessing.'],
+  ['soft_skills','Soft skills','Active listening, empathy before solving a complaint, confident pace, slows down on numbers, professional wording, clear sound (not too close to the mic).']];
 let QS = null;
 async function loadQuality(){
   const day = $('#qa-day').value;
@@ -2360,10 +2384,11 @@ $('#qa-list').onclick = e => {
   const tr = e.target.closest('tr[data-id]'); if (!tr) return; const s = QS.find(x => x.id == tr.dataset.id); if (!s) return;
   const r = (Array.isArray(s.quality_reviews) ? s.quality_reviews[0] : s.quality_reviews) || {};
   $('#qa-form').classList.remove('hide'); $('#qa-form').dataset.id = s.id; $('#qa-err').textContent = '';
+  $('#qa-form').dataset.old = r.sample_id && r.accuracy == null && r.soft_skills == null && !r.na_reasons?.accuracy && !r.na_reasons?.soft_skills ? '1' : '';
   $('#qa-title').textContent = `Review — ${nm(s.agent_id)} · call #${s.call_id}`;
   $('#qa-call').innerHTML = `${fmtDT(s.calls?.started_at)} · customer <span class="ltr">${esc(s.calls?.customer_phone||'')}</span>· <button class="link" data-rec="${s.call_id}" data-act="open">⬇ Download recording</button> · <button class="link" data-tr="${s.call_id}">📄 Transcript</button>${s.calls?.summary ? '<br>' + esc(s.calls.summary) : ''}`;
   loadQaLogs(s);
-  $('#qa-items').innerHTML = QI.map(([k,l]) => `<div class="row" style="margin-bottom:6px;align-items:center"><div style="min-width:220px">${l}</div>
+  $('#qa-items').innerHTML = QI.map(([k,l,h]) => `<div class="row" style="margin-bottom:10px;align-items:center"><div style="min-width:220px;max-width:420px"><b>${l}</b><div class="small muted">${h}</div></div>
     <div class="seg" data-k="${k}">${[1,2,3,4,5].map(n => `<button data-v="${n}" class="${r[k]==n?'on':''}">${n}</button>`).join('')}<button data-v="na" class="${r.na_reasons?.[k]?'on':''}">N/A</button></div>
     <input class="na-reason ${r.na_reasons?.[k]?'':'hide'}" data-k="${k}" placeholder="Why N/A?" style="max-width:260px" value="${esc(r.na_reasons?.[k]||'')}"></div>`).join('');
   $('#qa-crm').value = r.crm_correct == null ? '' : String(r.crm_correct); $('#qa-comment').value = r.comment || '';
@@ -2388,6 +2413,7 @@ $('#qa-items').onclick = e => { const b = e.target.closest('.seg button'); if (!
 $('#qa-save').onclick = async () => {
   const scores = {}, na = {};
   for (const [k,l] of QI) { const on = $(`#qa-items .seg[data-k="${k}"] button.on`);
+    if (!on && (k === 'accuracy' || k === 'soft_skills') && $('#qa-form').dataset.old === '1') continue;
     if (!on) return $('#qa-err').textContent = `Rate "${l}" or mark it N/A.`;
     if (on.dataset.v === 'na') { const why = $(`#qa-items .na-reason[data-k="${k}"]`).value.trim(); if (!why) return $('#qa-err').textContent = `Give a reason for N/A on "${l}".`; na[k] = why; }
     else scores[k] = Number(on.dataset.v); }
