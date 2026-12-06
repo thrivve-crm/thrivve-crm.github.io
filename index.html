@@ -228,6 +228,7 @@ tr.click:hover{background:var(--brand-soft)}
 .sec-t{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#535862;margin:22px 0 10px;font-weight:600}
 .sec-row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}.sec-row .sec-t{margin-bottom:10px}
 .seg.sm button{padding:5px 10px;font-size:12.5px}
+.seg .hc{display:inline-block;min-width:18px;margin-left:4px;padding:0 6px;border-radius:999px;background:var(--line);color:inherit;font-size:11.5px;text-align:center} .seg button.on .hc{background:rgba(255,255,255,.25)}
 .kpi .l{font-size:12.5px;font-weight:500;color:#535862;margin:0 0 4px} .kpi .s{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.4}
 .kpi.k-green{border-top:3px solid var(--green)} .kpi.k-red{border-top:3px solid var(--red)} .kpi.k-blue{border-top:3px solid var(--blue)} .kpi.k-amber{border-top:3px solid var(--accent)}
 .kpi-link{cursor:pointer}
@@ -399,7 +400,10 @@ table.heat th.rk.click,table.heat tfoot td[data-ht]{cursor:pointer}table.heat th
               <div class="row mt"><button class="btn" id="l-save">Save contact</button><span id="l-err" class="err small" role="alert"></span></div>
             </div>
           </div>
-          <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">History</h2><span class="small muted" id="l-hist-n"></span></div>
+          <div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">History</h2><span class="small muted" id="l-hist-n"></span></div>
+            <div class="row mt" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <div class="seg sm" id="l-hist-tab" role="tablist" aria-label="History view"><button data-v="notes" role="tab">Notes &amp; activity</button><button data-v="calls" role="tab">Calls</button><button data-v="all" role="tab">All</button></div>
+              <button type="button" class="link small" id="l-hist-ord" title="Change the order"></button></div>
             <div id="l-tl" class="mt"></div><div id="l-tl-pg"></div></div>
         </div>
       </div>
@@ -1237,14 +1241,29 @@ $('#l-tl').addEventListener('click', async e => {
   if (error) return toast(friendly(error.message));
   toast('Comment deleted'); loadLead({ lead: LV.data.lead?.id });
 });
+// History is split: "Notes & activity" (what people wrote and did — the default), "Calls" (Maqsam calls with summaries) and "All".
+// The chosen view and order are remembered on this device.
+const HIST = { tab: (() => { try { return localStorage.getItem('hist_tab') || 'notes'; } catch (e) { return 'notes'; } })(),
+               ord: (() => { try { return localStorage.getItem('hist_ord') || 'new'; } catch (e) { return 'new'; } })() };
+const isCallEv = x => x.kind === 'maqsam';
 function renderHistory(){
-  const h = LV.data.history || LV.data.calls || [], st = LV.histPg;
-  $('#l-hist-n').textContent = h.length ? h.length + ' events' : '';
+  const all = LV.data.history || LV.data.calls || [], st = LV.histPg;
+  const nCalls = all.filter(isCallEv).length, nNotes = all.length - nCalls;
+  let h = HIST.tab === 'calls' ? all.filter(isCallEv) : HIST.tab === 'notes' ? all.filter(x => !isCallEv(x)) : all.slice();
+  h.sort((a, b) => HIST.ord === 'old' ? new Date(a.at) - new Date(b.at) : new Date(b.at) - new Date(a.at));
+  const lab = { notes: `Notes &amp; activity <span class="hc">${nNotes}</span>`, calls: `Calls <span class="hc">${nCalls}</span>`, all: `All <span class="hc">${all.length}</span>` };
+  $$('#l-hist-tab button').forEach(b => { b.innerHTML = lab[b.dataset.v]; b.classList.toggle('on', b.dataset.v === HIST.tab); b.setAttribute('aria-selected', b.dataset.v === HIST.tab); });
+  $('#l-hist-ord').textContent = HIST.ord === 'old' ? '↑ Oldest first' : '↓ Newest first';
+  $('#l-hist-n').textContent = all.length ? all.length + ' events' : '';
+  const empty = !all.length ? 'No history yet.' : HIST.tab === 'notes' ? 'No notes or activity yet — only calls. Open “Calls” to see them.' : 'No calls recorded for this customer.';
   $('#l-tl').innerHTML = h.length ? `<div class="tl">${h.slice(st.page * st.size, (st.page + 1) * st.size).map(x =>
-    `<div class="it k-${x.kind}"><div class="h">${HK[x.kind] || '•'} ${fmtDT(x.at)}</div><div>${histLine(x)}</div></div>`).join('')}</div>` : '<p class="muted small">No history yet.</p>';
+    `<div class="it k-${x.kind}"><div class="h">${HK[x.kind] || '•'} ${fmtDT(x.at)}</div><div>${histLine(x)}</div></div>`).join('')}</div>` : `<p class="muted small">${empty}</p>`;
   if (h.length > st.size || st.page) pager($('#l-tl-pg'), st, h.length, renderHistory); else $('#l-tl-pg').innerHTML = '';
   clampHist($('#l-tl'));
 }
+$('#l-hist-tab').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b || b.dataset.v === HIST.tab) return;
+  HIST.tab = b.dataset.v; LV.histPg.page = 0; try { localStorage.setItem('hist_tab', HIST.tab); } catch (err) {} renderHistory(); });
+$('#l-hist-ord').onclick = () => { HIST.ord = HIST.ord === 'old' ? 'new' : 'old'; LV.histPg.page = 0; try { localStorage.setItem('hist_ord', HIST.ord); } catch (err) {} renderHistory(); };
 // Notes/summaries longer than 2 lines are folded with a "See more" toggle
 function clampHist(root){
   root.querySelectorAll('.hn').forEach(el => {
