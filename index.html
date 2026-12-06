@@ -272,10 +272,32 @@ table.heat th.rk.click,table.heat tfoot td[data-ht]{cursor:pointer}table.heat th
 .wk-sec{margin:18px 0 8px;font-size:15px}
 .wk-table td,.wk-table th{white-space:nowrap}
 .wk-table td.num,.wk-table th.num{text-align:right;font-variant-numeric:tabular-nums}
-.wk-table .dl{display:block;font-size:11px}
+.wk-table .dl,.wk-tv .dl{display:block;font-size:11px}
 .wk-watch li{margin:4px 0}
+.wk-up li::marker{color:#067647} .wk-down li::marker{color:#d92d20}
 .wk-tbl{overflow-x:auto;width:0;min-width:100%}
-.wk-print-only{display:none}
+.wk-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.wk-chbox{min-width:0}
+.wk-chart{width:100%;height:auto;display:block;max-width:100%}
+.wk-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 4px;font-size:12px;color:var(--text)}
+.wk-lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.wk-trend th{font-size:11px;white-space:normal;line-height:1.2;max-width:110px}
+.wk-trend td{vertical-align:middle;padding-top:6px;padding-bottom:6px}
+.wk-tname{white-space:nowrap;font-weight:600}
+.wk-tcell{min-width:100px}
+.wk-tv{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wk-tv .dl{display:inline;margin-left:4px}
+.wk-spark{display:block}
+.wk-notes .wk-note-txt{white-space:pre-wrap;line-height:1.55;color:var(--text)}
+.wk-note-ag{display:grid;gap:10px;margin-top:10px}
+.wk-note-row b{display:block;margin-bottom:2px}
+.wk-nbox{max-width:680px} .wk-nbox .bd{padding:14px 18px;overflow:auto} .wk-nbox .ft{display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+.wk-nbox textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line-2);border-radius:8px;resize:vertical}
+.wk-pdf{position:absolute;left:0;top:0;width:1180px;background:#fff;padding:0;z-index:-1}
+.wk-pdf .wk-chart{width:540px;height:183px}
+.wk-pdf .card{box-shadow:none;border:1px solid #e5e5e5;margin-bottom:12px}
+.wk-pdf .wk-tbl{overflow:visible;width:auto;min-width:0}
+.wk-pdf .kpis{grid-template-columns:repeat(6,1fr)}
 @media print{
   @page{size:A4 landscape;margin:10mm}
   body{background:#fff !important}
@@ -283,9 +305,9 @@ table.heat th.rk.click,table.heat tfoot td[data-ht]{cursor:pointer}table.heat th
   .shell{display:block !important}
   main{padding:0 !important;max-width:none !important;margin:0 !important}
   main > section:not(#v-weekly){display:none !important}
-  .card{box-shadow:none !important;break-inside:avoid;border:1px solid #ddd}
-  .wk-print-only{display:block}
-  .wk-table{font-size:10.5px}
+  .card{box-shadow:none !important;border:1px solid #ddd}
+  .kpi,tr,.wk-chbox,.wk-note-row{break-inside:avoid}
+  .wk-table,.wk-trend{font-size:10.5px}
   .wk-tbl{overflow:visible;width:auto}
   .kpis{grid-template-columns:repeat(6,1fr) !important}
   .kpi{padding:8px}
@@ -450,15 +472,19 @@ table.heat th.rk.click,table.heat tfoot td[data-ht]{cursor:pointer}table.heat th
       <div class="card"><h3 style="margin-top:0">Away beyond breaks</h3><p class="small muted" style="margin-top:0">Shift time with no call, no ringing and not Available (Away or logged out), minus the allowed break and after-call time and minus work documented in the CRM. WhatsApp-duty days and days without full Maqsam data are not counted.</p><div id="pf-away"></div></div>
     </section>
     <section id="v-weekly" class="hide">
-      <div class="bar wk-noprint"><div><h1>Weekly report</h1><div class="small muted">The whole team on one page for one week (Saturday–Friday), compared with the week before. Print it or save it as PDF.</div></div></div>
+      <div class="bar wk-noprint"><div><h1>Weekly report</h1><div class="small muted">The whole team on one page for one week (Saturday–Friday): this week against last week, and each agent's trend over several weeks. Add notes, then download it as PDF.</div></div></div>
       <div class="card wk-noprint">
         <div class="row" style="align-items:flex-end;flex-wrap:wrap;gap:8px">
           <button class="btn ghost" id="wk-prev" title="Previous week" aria-label="Previous week">‹</button>
           <div class="f" style="max-width:190px"><label>Week starting (Saturday)</label><input type="date" id="wk-start"></div>
           <button class="btn ghost" id="wk-next" title="Next week" aria-label="Next week">›</button>
           <div class="f" style="max-width:200px"><label>Team</label><select id="wk-team"></select></div>
+          <div class="f" style="max-width:150px"><label>Trend over</label><select id="wk-weeks"><option value="4">4 weeks</option><option value="8" selected>8 weeks</option><option value="12">12 weeks</option></select></div>
           <button class="btn" id="wk-go">Show</button>
-          <button class="btn ghost" id="wk-print" title="Opens the print window — choose “Save as PDF” to download">Print / Save as PDF</button>
+          <span style="flex:1"></span>
+          <button class="btn ghost" id="wk-notes" title="Write notes that appear in the report and the PDF">✎ Notes</button>
+          <button class="btn ghost" id="wk-pdf" title="Downloads the report as an A4 PDF">⬇ Download PDF</button>
+          <button class="btn ghost" id="wk-print" title="Opens the print window">Print</button>
         </div>
       </div>
       <div id="wk-out"></div>
@@ -2831,156 +2857,359 @@ async function importScheduleFile(f, out){
 
 
 // ---------------- Weekly report ----------------
-// One week (Saturday–Friday, Riyadh) for the whole team, compared with the week before.
-// Uses the same server functions as Performance, Calls, Bookings and Reports, so the numbers match those pages.
-const WK = { start: null, data: null };
+// One week (Saturday–Friday, Riyadh) for the whole team, compared with the week before, plus each agent's trend
+// over the last 4 / 8 / 12 weeks. Every number comes from small per-week server calls (the same functions the
+// Performance, Calls, Follow-ups, Quality and Bookings pages use), run a few at a time and retried, so one slow
+// part can never blank the report. Finished weeks are kept in memory, so moving between weeks is quick.
+const WK = { start: null, data: null, cache: {}, loading: false };
 const wkSat = d => { const x = new Date(d + 'T00:00:00Z'); return addDays(d, -((x.getUTCDay() + 1) % 7)); };   // Saturday on or before d
+const wkSleep = ms => new Promise(r => setTimeout(r, ms));
 function wkInit(){
   if (WK.start) return;
   WK.start = addDays(wkSat(todayRiyadh()), -7);   // last full week
   $('#wk-start').value = WK.start;
   $('#wk-team').innerHTML = '<option value="__sales">Sales teams</option>' + teamFilterOpts();
 }
-async function wkWeek(from){
-  const to = addDays(from, 6), range = { p_from: from, p_to: to };
-  const lto = sb.rpc('bookings_dashboard', { ...range, p_product: 'Lease To Own' });
-  const rent = sb.rpc('bookings_dashboard', { ...range, p_product: 'Rent Car' });
-  const calls = sb.rpc('calls_dashboard', { ...range, p_agents: null, p_min_from: 0, p_min_to: 1440, p_states: null });
-  const perf = sb.rpc('performance', range);
-  const credit = sb.rpc('credit_summary', range);
-  const [b1, b2, c, p, cr] = await Promise.all([lto, rent, calls, perf, credit]);
-  return { from, to, lto: b1.data, rent: b2.data, calls: c.data, perf: p.data, credit: cr.data?.credit || p.data?.credit || [],
-           errors: [b1, b2, c, p, cr].map(r => r.error?.message).filter(Boolean) };
+async function wkRpc(fn, args, tries = 3){
+  for (let i = 1; ; i++) {
+    const { data, error } = await sb.rpc(fn, args);
+    if (!error) return data;
+    const m = error.message || String(error);
+    if (i >= tries || !/timeout|fetch|network|gateway|50[234]|temporar/i.test(m)) throw new Error(m);
+    await wkSleep(1200 * i);
+  }
 }
-async function wkLogs(ids, from){
-  // counted straight from the logged contacts (calls, WhatsApp and notes) in the Riyadh week
-  const f = from + 'T00:00:00+03:00', t = addDays(from, 7) + 'T00:00:00+03:00';
-  const cnt = async (agent, outcome) => {
-    let q = sb.from('call_logs').select('id', { count: 'exact', head: true }).eq('agent_id', agent).gte('logged_at', f).lt('logged_at', t);
-    if (outcome) q = q.eq('outcome', outcome);
-    const { count, error } = await q; return error ? null : count;
+// run tasks a few at a time; onStep reports progress
+async function wkPool(tasks, n, onStep){
+  let next = 0, done = 0;
+  const worker = async () => { while (next < tasks.length) { const k = next++; await tasks[k](); onStep(++done, tasks.length); } };
+  await Promise.all(Array.from({ length: Math.min(n, tasks.length) }, worker));
+}
+// everything for one week, each part loaded on its own; a part that still fails is recorded, not fatal
+function wkWeekTasks(from, store){
+  const to = addDays(from, 6), r = { p_from: from, p_to: to };
+  const w = store[from] = store[from] || WK.cache[from] || { from, to, errors: {} };
+  const part = (key, fn, args, pick = x => x) => async () => {
+    if (w[key] !== undefined) return;   // cached
+    try { w[key] = pick(await wkRpc(fn, args)); delete w.errors[key]; }
+    catch (e) { w.errors[key] = e.message; }
   };
-  const out = {};
-  await Promise.all(ids.map(async id => { const [all, intr] = await Promise.all([cnt(id), cnt(id, 'interested')]); out[id] = { logs: all, interested: intr }; }));
-  return out;
+  return [
+    part('calls', 'calls_dashboard', { ...r, p_agents: null, p_min_from: 0, p_min_to: 1440, p_states: null },
+         d => ({ agents: (d.agents || []).map(a => ({ agent_id: a.agent_id, total: a.total, connected: a.connected, talk_sec: a.talk_sec })), last_call: d.last_call })),
+    part('lto', 'bookings_dashboard', { ...r, p_product: 'Lease To Own' }, d => ({ activity: d.activity, cohort: d.cohort, as_of: d.as_of })),
+    part('rent', 'bookings_dashboard', { ...r, p_product: 'Rent Car' }, d => ({ activity: d.activity, cohort: d.cohort, as_of: d.as_of })),
+    part('fu', 'follow_up_adherence', r),
+    part('quality', 'quality_summary', r),
+    part('credit', 'credit_summary', r),
+    part('shift', 'shift_adherence_days', { ...r, p_agent: null }, rows => {
+      const by = {};
+      (rows || []).forEach(d => { const o = by[d.agent_id] ||= { req: 0, lost: 0, days: 0, wa: 0 };
+        if (d.status === 'measured') { o.req += d.required_min || 0; o.lost += d.lost_min || 0; o.days++; }
+        else if (d.status === 'not_measured' && d.whatsapp_duty) o.wa++; });
+      return by;
+    })
+  ];
 }
 async function loadWeekly(){
   wkInit();
+  if (WK.loading) return; WK.loading = true;
   const start = wkSat($('#wk-start').value || WK.start); $('#wk-start').value = start; WK.start = start;
-  const prevStart = addDays(start, -7), team = $('#wk-team').value;
-  // everyone on the chosen team who is measured; people deactivated since are kept if they worked in either week
+  const nWeeks = +$('#wk-weeks').value || 8, team = $('#wk-team').value;
+  const weeks = []; for (let i = nWeeks - 1; i >= 0; i--) weeks.push(addDays(start, -7 * i));
   const people = AGENTS.filter(a => a.role === 'agent' && a.in_performance && (team === '__sales' ? isSales(a) && a.can_sign_in !== false : inTeam(a, team)));
-  const all = people.map(a => a.id);
-  $('#wk-out').innerHTML = loader('Building the weekly report');
-  try {
-    const [cur, prev, lc, lp] = await Promise.all([wkWeek(start), wkWeek(prevStart), wkLogs(all, start), wkLogs(all, prevStart)]);
-    cur.logs = lc; prev.logs = lp;
-    const worked = (w, id) => (w.calls?.agents || []).some(r => r.agent_id === id && r.total > 0) || (w.logs?.[id]?.logs > 0) || (w.credit || []).some(r => r.agent_id === id);
-    const ids = all.filter(id => AGENTS.find(a => a.id === id)?.active || worked(cur, id) || worked(prev, id));
-    WK.data = { cur, prev, ids, team };
+  const store = {}, prevWeek = addDays(start, -7);
+  let logs = null, logsErr = null;
+  const logTask = async () => { try { logs = await wkRpc('agent_week_logs', { p_from: weeks[0], p_to: addDays(start, 6) }); } catch (e) { logsErr = e.message; } };
+  // phase 1: the chosen week and the week before (the summary); phase 2: the older weeks (the trends)
+  const phase1 = [logTask, ...wkWeekTasks(start, store), ...wkWeekTasks(prevWeek, store)];
+  const older = weeks.filter(w => w !== start && w !== prevWeek).reverse();
+  const phase2 = older.flatMap(w => wkWeekTasks(w, store));
+  const total = phase1.length + phase2.length;
+  $('#wk-out').innerHTML = `<div class="card">${loader('Building the weekly report')}<div class="small muted mt" id="wk-prog"></div></div>`;
+  const prog = (d) => { const p = $('#wk-prog'); if (p) p.textContent = `Loaded ${d} of ${total} parts (${nWeeks} weeks of calls, follow-ups, shifts, quality and bookings)`; };
+  const retryFailed = async (list) => {   // a second pass for anything that failed (often a busy moment on the server)
+    const failed = list.map(w => store[w]).filter(w => w && Object.keys(w.errors).length);
+    if (!failed.length) return;
+    const again = []; failed.forEach(w => { Object.keys(w.errors).forEach(k => { delete w[k]; }); again.push(...wkWeekTasks(w.from, store)); });
+    await wkPool(again, 2, () => {});
+  };
+  const finish = (partial, doneCount) => {
+    const logIdx = {}; (logs || []).forEach(r => { (logIdx[r.week_start] ||= {})[r.agent_id] = r; });
+    const today = todayRiyadh();
+    Object.values(store).forEach(w => { w.logs = logs ? (logIdx[w.from] || {}) : null; if (!partial && !Object.keys(w.errors).length && w.to < today) WK.cache[w.from] = w; });
+    const series = weeks.map(w => store[w] || { from: w, to: addDays(w, 6), errors: {}, pending: true });
+    const cur = store[start], prev = store[prevWeek];
+    const worked = (w, id) => !!(w && ((w.calls?.agents || []).some(r => r.agent_id === id && r.total > 0) || (w.logs?.[id]?.logs > 0) || (w.credit?.credit || []).some(r => r.agent_id === id)));
+    const ids = people.map(a => a.id).filter(id => AGENTS.find(a => a.id === id)?.active || worked(cur, id) || worked(prev, id));
+    WK.data = { cur, prev, series, ids, team, nWeeks, logsErr, partial, progress: partial ? `${doneCount} of ${total}` : '' };
     renderWeekly();
+  };
+  try {
+    let done = 0;
+    await wkPool(phase1, 4, () => prog(++done));
+    await retryFailed([start, prevWeek]);
+    if (phase2.length) { finish(true, done); }
+    await wkPool(phase2, 4, () => { done++; const p = $('#wk-trend-prog'); if (p) p.textContent = `Loading the trend: ${done} of ${total} parts…`; });
+    await retryFailed(older);
+    finish(false, done);
   } catch (e) { $('#wk-out').innerHTML = `<p class="err">${esc(e.message || e)}</p>`; }
+  finally { WK.loading = false; }
 }
 function wkAgg(w, ids){
   const by = arr => Object.fromEntries((arr || []).map(r => [r.agent_id, r]));
-  const S = by(w.perf?.shift), F = by(w.perf?.followups), Q = by(w.perf?.quality), CA = by(w.calls?.agents);
+  const F = by(w?.fu), Q = by(w?.quality), CA = by(w?.calls?.agents), S = w?.shift || {};
   const agent = {};
   ids.forEach(id => {
-    const ca = CA[id] || {}, s = S[id], f = F[id], q = Q[id], cr = creditSum((w.credit || []).filter(x => x.agent_id === id)), lg = w.logs?.[id] || {};
-    agent[id] = { calls: ca.total || 0, connected: ca.connected || 0, talk: ca.talk_sec || 0, abandoned: ca.abandoned || 0,
-      logs: lg.logs, interested: lg.interested,
-      fu_due: f ? (f.done_on_time || 0) + (f.missed || 0) : 0, fu_on: f?.done_on_time || 0, fu_rate: f?.adherence == null ? null : +f.adherence,
-      fu_resched: f?.rescheduled_without_attempt || 0,
-      sh_rate: s?.days_measured ? +s.adherence : null, sh_req: s?.days_measured ? s.required_min || 0 : 0, sh_lost: s?.days_measured ? s.lost_min || 0 : 0, sh_days: s?.days_measured || 0, wa_days: s?.days_whatsapp || 0,
+    const ca = CA[id], s = S[id], f = F[id], q = Q[id], cr = creditSum((w?.credit?.credit || []).filter(x => x.agent_id === id)), lg = w?.logs ? (w.logs[id] || { logs: 0, interested: 0 }) : null;
+    const fuDue = f ? (f.done_on_time || 0) + (f.missed || 0) : 0;
+    const idle = w?.calls && w?.logs && !ca?.total && !(lg?.logs);   // no calls and no logs that week: off, on leave or not joined yet
+    agent[id] = { idle,
+      calls: w?.calls && !idle ? (ca?.total || 0) : null, connected: w?.calls && !idle ? (ca?.connected || 0) : null, talk: ca?.talk_sec || 0,
+      con_rate: ca?.total ? ca.connected / ca.total * 100 : null,
+      logs: lg && !idle ? lg.logs : null, interested: lg && !idle ? lg.interested : null,
+      fu_due: fuDue, fu_on: f?.done_on_time || 0, fu_rate: fuDue ? (f.done_on_time || 0) / fuDue * 100 : null, fu_resched: f?.rescheduled_without_attempt || 0,
+      sh_rate: s?.req ? (s.req - s.lost) / s.req * 100 : null, sh_req: s?.req || 0, sh_lost: s?.lost || 0, sh_days: s?.days || 0, wa_days: s?.wa || 0,
       q: q?.reviewed ? +q.avg_quality : null, q_n: q?.reviewed || 0,
-      bk: cr.total, bk_del: cr.del, bk_fell: cr.fell };
+      bk: w?.credit ? cr.total : null, bk_del: cr.del
+    };
   });
   const sum = k => ids.reduce((t, id) => t + (+agent[id][k] || 0), 0);
   const qn = sum('q_n');
-  const cohortGood = b => { const c = b?.cohort; if (!c) return null; const s = c.by_stage || {}; return (c.total || 0) - (s.rejected || 0) - (s.supplier_failed || 0) - (s.pickup_failed || 0); };
+  const good = b => { const c = b?.cohort; if (!c) return null; const s = c.by_stage || {}; return (c.total || 0) - (s.rejected || 0) - (s.supplier_failed || 0) - (s.pickup_failed || 0); };
+  const rej = b => b ? (b.activity?.rejected || 0) + (b.activity?.supplier_failed || 0) : null;
   return { agent,
-    team: { calls: sum('calls'), connected: sum('connected'), talk: sum('talk'), logs: sum('logs'), interested: sum('interested'),
+    team: { calls: sum('calls'), connected: sum('connected'), talk: sum('talk'), logs: w?.logs ? sum('logs') : null, interested: w?.logs ? sum('interested') : null,
       fu_on: sum('fu_on'), fu_due: sum('fu_due'), sh_req: sum('sh_req'), sh_lost: sum('sh_lost'),
       q: qn ? ids.reduce((t, id) => t + (agent[id].q || 0) * agent[id].q_n, 0) / qn : null, q_n: qn, bk: sum('bk'), bk_del: sum('bk_del') },
-    book: { lto_new: w.lto?.activity?.created ?? null, lto_good: cohortGood(w.lto), lto_hand: w.lto?.activity?.pickups ?? null,
-            lto_rej: w.lto ? (w.lto.activity.rejected || 0) + (w.lto.activity.supplier_failed || 0) : null,
-            rent_new: w.rent?.activity?.created ?? null, rent_good: cohortGood(w.rent), rent_hand: w.rent?.activity?.pickups ?? null,
-            rent_rej: w.rent ? (w.rent.activity.rejected || 0) + (w.rent.activity.supplier_failed || 0) : null,
-            as_of: w.lto?.as_of || w.rent?.as_of },
-    unattr: w.perf?.unattributed || null, last_call: w.calls?.last_call };
+    book: { lto_new: w?.lto?.activity?.created ?? null, lto_good: good(w?.lto), lto_hand: w?.lto?.activity?.pickups ?? null, lto_rej: rej(w?.lto),
+            rent_new: w?.rent?.activity?.created ?? null, rent_good: good(w?.rent), rent_hand: w?.rent?.activity?.pickups ?? null, rent_rej: rej(w?.rent),
+            as_of: w?.lto?.as_of || w?.rent?.as_of },
+    unattr: w?.credit?.unattributed || null, last_call: w?.calls?.last_call };
+}
+// change arrow: kind 'num' (whole numbers), 'pts' (percentage points), 'dec' (scores)
+function wkDelta(cur, prev, kind = 'num', goodUp = true){
+  if (cur == null || prev == null) return '';
+  const d = cur - prev; if (Math.abs(d) < (kind === 'dec' ? 0.005 : kind === 'pts' ? 0.05 : 0.0001)) return '<span class="dl flat">no change</span>';
+  const up = d > 0, good = up === goodUp;
+  const txt = kind === 'pts' ? `${up ? '+' : '−'}${Math.abs(d).toFixed(1)} pts` : kind === 'dec' ? `${up ? '+' : '−'}${Math.abs(d).toFixed(2)}` : `${up ? '+' : '−'}${n0(Math.round(Math.abs(d) * 100) / 100)}`;
+  return `<span class="dl ${good ? 'up' : 'down'}">${up ? '▲' : '▼'} ${txt}</span>`;
+}
+// small trend line (inline SVG, prints and exports cleanly)
+function wkSpark(vals, opts = {}){
+  const W = opts.w || 92, H = opts.h || 30, pad = 4, pts = vals.map((v, i) => [i, v]).filter(p => p[1] != null);
+  if (!pts.length) return '<span class="muted small">no data</span>';
+  const lo = opts.min != null ? opts.min : Math.min(...pts.map(p => p[1])), hi = opts.max != null ? opts.max : Math.max(...pts.map(p => p[1]));
+  const span = hi - lo || 1, x = i => pad + (vals.length < 2 ? (W - 2 * pad) / 2 : i * (W - 2 * pad) / (vals.length - 1)), y = v => H - pad - (v - lo) / span * (H - 2 * pad);
+  let path = '', prevI = null;
+  pts.forEach(([i, v]) => { path += `${prevI != null && i === prevI + 1 ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)} `; prevI = i; });
+  const [li, lv] = pts[pts.length - 1];
+  const dots = pts.map(([i, v]) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${i === li ? 3 : 1.6}" fill="#65278a" ${i === li ? 'stroke="#fff" stroke-width="1.5"' : 'fill-opacity="0.55"'}><title>${esc(opts.labels?.[i] || '')}: ${esc(opts.fmt ? opts.fmt(v) : String(v))}</title></circle>`).join('');
+  return `<svg class="wk-spark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(opts.aria || 'trend')}"><path d="${path}" fill="none" stroke="#65278a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>${dots}</svg>`;
+}
+// multi-series weekly chart for the team (inline SVG)
+function wkChart(labels, series, opts = {}){
+  const W = 560, H = 190, L = 34, R = 24, T = 10, B = 26;
+  const all = series.flatMap(s => s.vals).filter(v => v != null);
+  if (!all.length) return '<p class="muted small">No data for this period.</p>';
+  const lo = opts.min != null ? opts.min : 0, hi = opts.max != null ? opts.max : Math.max(...all, 1) * 1.1;
+  const x = i => L + (labels.length < 2 ? (W - L - R) / 2 : i * (W - L - R) / (labels.length - 1)), y = v => T + (H - T - B) - (v - lo) / (hi - lo || 1) * (H - T - B);
+  const ticks = [0, 0.5, 1].map(f => lo + f * (hi - lo));
+  const ax = 'font-size="10" fill="#616161" font-family="Inter, Arial, sans-serif"';
+  const grid = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" stroke="#ededed" stroke-width="1"/><text x="${L - 6}" y="${(y(t) + 3).toFixed(1)}" ${ax} text-anchor="end">${opts.pct ? Math.round(t) + '%' : n0(Math.round(t))}</text>`).join('');
+  const xl = labels.map((l, i) => (labels.length <= 8 || i % 2 === (labels.length - 1) % 2) ? `<text x="${x(i).toFixed(1)}" y="${H - 8}" ${ax} text-anchor="middle">${esc(l)}</text>` : '').join('');
+  const lines = series.map(s => { let d = '', pi = null; s.vals.forEach((v, i) => { if (v == null) return; d += `${pi != null && i === pi + 1 ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)} `; pi = i; });
+    return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>` +
+      s.vals.map((v, i) => v == null ? '' : `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" fill="${s.color}" stroke="#fff" stroke-width="1.5"><title>${esc(s.name)} · ${esc(labels[i])}: ${opts.pct ? v.toFixed(1) + '%' : n0(Math.round(v * 10) / 10)}</title></circle>`).join(''); }).join('');
+  const legend = series.map(s => `<span class="wk-lg"><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
+  return `<div class="wk-legend">${legend}</div><svg class="wk-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(opts.aria || 'weekly chart')}">${grid}${xl}${lines}</svg>`;
+}
+// notes are kept on this device per team and week, and printed in the report
+const wkNotesKey = () => `wk_notes:${WK.data?.team || ''}:${WK.data?.cur?.from || ''}`;
+function wkNotes(){ try { return JSON.parse(localStorage.getItem(wkNotesKey()) || '{}'); } catch (e) { return {}; } }
+function wkNotesCard(){
+  const n = wkNotes(), ag = (WK.data?.ids || []).filter(id => (n.agents?.[id] || '').trim());
+  if (!(n.general || '').trim() && !ag.length) return '';
+  return `<div class="card wk-notes"><h3 style="margin-top:0">Notes</h3>
+    ${(n.general || '').trim() ? `<div class="wk-note-txt" dir="auto">${esc(n.general.trim())}</div>` : ''}
+    ${ag.length ? `<div class="wk-note-ag">${ag.map(id => `<div class="wk-note-row"><b>${esc(nm(id))}</b><div class="wk-note-txt" dir="auto">${esc(n.agents[id].trim())}</div></div>`).join('')}</div>` : ''}
+    ${n.by ? `<div class="small muted mt">Written by ${esc(n.by)} · ${esc(fmtDT(n.at))}</div>` : ''}</div>`;
+}
+function wkOpenNotes(){
+  if (!WK.data) return toast('Press Show first.');
+  const n = wkNotes(), ids = WK.data.ids;
+  const m = document.createElement('div'); m.className = 'trm';
+  m.innerHTML = `<div class="box wk-nbox" role="dialog" aria-label="Report notes"><div class="hd"><h3>Notes for week ${esc(dLabel(WK.data.cur.from))} – ${esc(dLabel(WK.data.cur.to))}</h3><button class="btn ghost" data-x aria-label="Close">✕</button></div>
+    <div class="bd"><p class="small muted" style="margin-top:0">What you write here appears in the report and in the PDF, in the same style. It is saved on this device for this team and week.</p>
+      <div class="f"><label>General notes for the team</label><textarea id="wkn-gen" rows="5" dir="auto" placeholder="Wins, issues, actions for next week…">${esc(n.general || '')}</textarea></div>
+      <h4 style="margin:14px 0 6px">Notes per agent <span class="small muted">(optional)</span></h4>
+      ${ids.map(id => `<div class="f"><label>${esc(nm(id))}</label><textarea data-ag="${id}" rows="2" dir="auto">${esc(n.agents?.[id] || '')}</textarea></div>`).join('')}
+    </div>
+    <div class="ft"><button class="btn ghost" data-clear>Clear all</button><span style="flex:1"></span><button class="btn ghost" data-x>Cancel</button><button class="btn" data-save>Save notes</button></div></div>`;
+  document.body.appendChild(m);
+  const close = () => m.remove();
+  m.addEventListener('click', e => {
+    if (e.target === m || e.target.closest('[data-x]')) return close();
+    if (e.target.closest('[data-clear]')) { m.querySelectorAll('textarea').forEach(t => t.value = ''); return; }
+    if (e.target.closest('[data-save]')) {
+      const out = { general: m.querySelector('#wkn-gen').value, agents: {}, by: ME?.name || '', at: new Date().toISOString() };
+      m.querySelectorAll('textarea[data-ag]').forEach(t => { if (t.value.trim()) out.agents[t.dataset.ag] = t.value; });
+      try { if (!out.general.trim() && !Object.keys(out.agents).length) localStorage.removeItem(wkNotesKey()); else localStorage.setItem(wkNotesKey(), JSON.stringify(out)); }
+      catch (err) { return toast('This browser blocked saving the notes.'); }
+      close(); renderWeekly(); toast('Notes added to the report ✓');
+    }
+  });
+  setTimeout(() => m.querySelector('#wkn-gen')?.focus(), 50);
 }
 function renderWeekly(){
-  const { cur, prev, ids } = WK.data, A = wkAgg(cur, ids), P = wkAgg(prev, ids), t = A.team, pt = P.team, b = A.book, pb = P.book;
-  const pct = (a, d) => d ? a / d * 100 : null;
+  const D = WK.data, { cur, prev, ids, series } = D, A = wkAgg(cur, ids), P = wkAgg(prev, ids), t = A.team, pt = P.team, b = A.book, pb = P.book;
+  const S = series.map(w => wkAgg(w, ids)), wl = series.map(w => dLabel(w.from));
+  const pct = (a, d) => d ? a / d * 100 : null, P1 = v => v == null ? '—' : v.toFixed(1) + '%';
   const shTeam = t.sh_req ? (t.sh_req - t.sh_lost) / t.sh_req * 100 : null, shPrev = pt.sh_req ? (pt.sh_req - pt.sh_lost) / pt.sh_req * 100 : null;
-  const fuTeam = pct(t.fu_on, t.fu_due), fuPrev = pct(pt.fu_on, pt.fu_due);
-  const conTeam = pct(t.connected, t.calls), conPrev = pct(pt.connected, pt.calls);
-  const P1 = v => v == null ? '—' : v.toFixed(1) + '%';
-  const dn = (c, p, kind = 'num', up = true) => (c == null || p == null) ? '' : delta(c, p, kind, up);
   const card = (l, v, s, tone = '') => `<div class="kpi ${tone}"><div class="l">${l}</div><div class="n">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
-  const label = `${dLabel(cur.from)} – ${dLabel(cur.to)} ${cur.to.slice(0, 4)}`, plabel = `${dLabel(prev.from)} – ${dLabel(prev.to)}`;
-  const teamName = WK.data.team === '__sales' ? 'Sales teams' : WK.data.team === '' ? 'All teams' : WK.data.team === 'none' ? 'No team' : (TEAMS.find(x => x.key === WK.data.team)?.label || WK.data.team);
-  const errs = [...new Set([...cur.errors, ...prev.errors])];
-  const head = `<div class="card"><div class="wk-head"><div><div class="small muted">Thrivve sales · Weekly report · ${esc(teamName)}</div><h2>Week ${esc(label)}</h2>
-      <div class="small muted">Compared with ${esc(plabel)} · ▲▼ show the change from that week</div></div>
+  const teamName = D.team === '__sales' ? 'Sales teams' : D.team === '' ? 'All teams' : D.team === 'none' ? 'No team' : (TEAMS.find(x => x.key === D.team)?.label || D.team);
+  const LBL = { calls: 'calls', lto: 'Lease To Own bookings', rent: 'Rent bookings', fu: 'follow-ups', quality: 'quality', credit: 'booking credit', shift: 'shift adherence' };
+  const errs = [];
+  if (!D.partial) series.forEach(w => Object.keys(w.errors || {}).forEach(k => errs.push(`${LBL[k] || k} for the week of ${dLabel(w.from)}`)));
+  if (D.logsErr) errs.push('CRM logs');
+  const head = `<div class="card"><div class="wk-head"><div><div class="small muted">Thrivve sales · Weekly report · ${esc(teamName)}</div><h2>Week ${esc(dLabel(cur.from))} – ${esc(dLabel(cur.to))} ${esc(cur.to.slice(0, 4))}</h2>
+      <div class="small muted">Compared with ${esc(dLabel(prev.from))} – ${esc(dLabel(prev.to))} · trends cover ${D.nWeeks} weeks from ${esc(dLabel(series[0].from))}</div></div>
       <div class="small muted" style="text-align:right">Prepared ${esc(fmtDT(new Date().toISOString()))} by ${esc(ME?.name || '')}<br>Maqsam calls synced to ${esc(fmtDT(A.last_call))}<br>Bookings as of the last upload: ${esc(fmtDT(b.as_of))}</div></div>
-    ${errs.length ? `<p class="err small">Some numbers could not be loaded: ${esc(errs.join(' · '))}</p>` : ''}
-    ${A.unattr?.unattributed ? `<p class="small"><span class="pill p-amber">Partial</span> ${A.unattr.unattributed} of ${A.unattr.total} bookings this week are not attributed to an agent yet, so per-agent booking credit is lower than the team total. Attribute them in Booking attribution, then refresh.</p>` : ''}
+    ${errs.length ? `<p class="err small">Still missing after retrying: ${esc(errs.join(' · '))}. Press Show again to retry these.</p>` : ''}
+    ${A.unattr?.unattributed ? `<p class="small"><span class="pill p-amber">Partial</span> ${A.unattr.unattributed} of ${A.unattr.total} bookings this week are not attributed to an agent yet, so per-agent booking credit is lower than the team total. Attribute them in Booking attribution, then press Show.</p>` : ''}
     <h3 class="wk-sec">Bookings this week</h3><div class="kpis">
-      ${card('Lease To Own — new bookings', n0(b.lto_new), dn(b.lto_new, pb.lto_new))}
-      ${card('Lease To Own — still good', n0(b.lto_good), `not rejected or failed · ${dn(b.lto_good, pb.lto_good)}`, 'k-green')}
-      ${card('Lease To Own — cars handed over', n0(b.lto_hand), dn(b.lto_hand, pb.lto_hand))}
-      ${card('Rent — new bookings', n0(b.rent_new), dn(b.rent_new, pb.rent_new))}
-      ${card('Rent — still good', n0(b.rent_good), `not rejected or failed · ${dn(b.rent_good, pb.rent_good)}`, 'k-green')}
-      ${card('Rejected (Thrivve + supplier)', n0((b.lto_rej || 0) + (b.rent_rej || 0)), dn((b.lto_rej || 0) + (b.rent_rej || 0), (pb.lto_rej || 0) + (pb.rent_rej || 0), 'num', false), 'k-red')}
+      ${card('Lease To Own — new bookings', n0(b.lto_new), wkDelta(b.lto_new, pb.lto_new))}
+      ${card('Lease To Own — still good', n0(b.lto_good), `not rejected or failed · ${wkDelta(b.lto_good, pb.lto_good)}`, 'k-green')}
+      ${card('Lease To Own — cars handed over', n0(b.lto_hand), wkDelta(b.lto_hand, pb.lto_hand))}
+      ${card('Rent — new bookings', n0(b.rent_new), wkDelta(b.rent_new, pb.rent_new))}
+      ${card('Rent — still good', n0(b.rent_good), `not rejected or failed · ${wkDelta(b.rent_good, pb.rent_good)}`, 'k-green')}
+      ${card('Rejected (Thrivve + supplier)', n0((b.lto_rej || 0) + (b.rent_rej || 0)), wkDelta((b.lto_rej || 0) + (b.rent_rej || 0), (pb.lto_rej || 0) + (pb.rent_rej || 0), 'num', false), 'k-red')}
     </div>
     <h3 class="wk-sec">Team activity</h3><div class="kpis">
-      ${card('Calls', n0(t.calls), dn(t.calls, pt.calls))}
-      ${card('Connected', n0(t.connected), `${P1(conTeam)} connect rate ${dn(conTeam, conPrev, 'pts')}`, 'k-green')}
+      ${card('Calls', n0(t.calls), wkDelta(t.calls, pt.calls))}
+      ${card('Connected', n0(t.connected), `${P1(pct(t.connected, t.calls))} connect rate ${wkDelta(pct(t.connected, t.calls), pct(pt.connected, pt.calls), 'pts')}`, 'k-green')}
       ${card('Talk time', hms(t.talk), `${(t.talk / 3600).toFixed(1)} h`)}
-      ${card('CRM logs', n0(t.logs), `${n0(t.interested)} marked interested · ${dn(t.logs, pt.logs)}`)}
-      ${card('Follow-ups on time', P1(fuTeam), `${n0(t.fu_on)} of ${n0(t.fu_due)} due ${dn(fuTeam, fuPrev, 'pts')}`)}
-      ${card('Shift adherence', P1(shTeam), `measured phone days only ${dn(shTeam, shPrev, 'pts')}`)}
-      ${card('Call quality', t.q == null ? '—' : t.q.toFixed(2) + ' / 5', `${n0(t.q_n)} reviewed calls ${dn(t.q, pt.q, 'pts')}`)}
-      ${card('Bookings credited to agents', fmtN(t.bk), `${fmtN(t.bk_del)} handed over · ${dn(t.bk, pt.bk)}`)}
+      ${card('CRM logs', t.logs == null ? '—' : n0(t.logs), t.logs == null ? '' : `${n0(t.interested)} marked interested · ${wkDelta(t.logs, pt.logs)}`)}
+      ${card('Follow-ups on time', P1(pct(t.fu_on, t.fu_due)), `${n0(t.fu_on)} of ${n0(t.fu_due)} due ${wkDelta(pct(t.fu_on, t.fu_due), pct(pt.fu_on, pt.fu_due), 'pts')}`)}
+      ${card('Shift adherence', P1(shTeam), `measured phone days only ${wkDelta(shTeam, shPrev, 'pts')}`)}
+      ${card('Call quality', t.q == null ? '—' : t.q.toFixed(2) + ' / 5', `${n0(t.q_n)} reviewed calls ${wkDelta(t.q, pt.q, 'dec')}`)}
+      ${card('Bookings credited to agents', fmtN(t.bk), `${fmtN(t.bk_del)} handed over · ${wkDelta(t.bk, pt.bk)}`)}
     </div></div>`;
-  const rows = ids.map(id => ({ id, a: A.agent[id], p: P.agent[id] })).sort((x, y) => (y.a.bk - x.a.bk) || (y.a.connected - x.a.connected));
+  // team trends
+  const C3 = ['#65278a', '#f59e0b', '#0e9384', '#d92d20'];
+  const teamTrend = `<div class="card"><h3 style="margin-top:0">Team trend — last ${D.nWeeks} weeks</h3><div class="wk-charts">
+      <div class="wk-chbox"><div class="small muted">Bookings per week</div>${wkChart(wl, [
+        { name: 'Lease To Own new', color: C3[0], vals: S.map(s => s.book.lto_new) },
+        { name: 'Lease To Own still good', color: C3[2], vals: S.map(s => s.book.lto_good) },
+        { name: 'Cars handed over (LTO)', color: C3[1], vals: S.map(s => s.book.lto_hand) },
+        { name: 'Rent new', color: C3[3], vals: S.map(s => s.book.rent_new) }], { aria: 'Bookings per week' })}</div>
+      <div class="wk-chbox"><div class="small muted">Discipline per week</div>${wkChart(wl, [
+        { name: 'Follow-ups on time', color: C3[0], vals: S.map(s => pct(s.team.fu_on, s.team.fu_due)) },
+        { name: 'Shift adherence', color: C3[1], vals: S.map(s => s.team.sh_req ? (s.team.sh_req - s.team.sh_lost) / s.team.sh_req * 100 : null) },
+        { name: 'Connect rate', color: C3[2], vals: S.map(s => pct(s.team.connected, s.team.calls)) }], { pct: true, min: 0, max: 100, aria: 'Discipline per week' })}</div>
+    </div></div>`;
+  // per-agent trend grid: one sparkline per measure, last value, change over the window
+  const M = [
+    ['calls', 'Calls', v => n0(v), 'num', true],
+    ['con_rate', 'Connect rate', v => v.toFixed(1) + '%', 'pts', true],
+    ['logs', 'CRM logs', v => n0(v), 'num', true],
+    ['fu_rate', 'Follow-ups on time', v => v.toFixed(1) + '%', 'pts', true, 0, 100],
+    ['sh_rate', 'Shift adherence', v => v.toFixed(1) + '%', 'pts', true, 0, 100],
+    ['q', 'Quality /5', v => v.toFixed(2), 'dec', true, 1, 5],
+    ['bk', 'Bookings credited', v => fmtN(v), 'num', true]
+  ];
+  const firstLast = vals => { const f = vals.find(v => v != null), l = [...vals].reverse().find(v => v != null); return [f, l]; };
+  const trendRows = ids.map(id => `<tr class="wk-trow"><td class="wk-tname">${esc(nm(id))}${AGENTS.find(x => x.id === id)?.active ? '' : ' <span class="pill p-gray">inactive</span>'}</td>${
+    M.map(([k, l, f, kind, up, mn, mx]) => { const vals = S.map(s => s.agent[id]?.idle && !s.agent[id]?.[k] ? null : (s.agent[id]?.[k] ?? null)), [fv, lv] = firstLast(vals);
+      return `<td class="wk-tcell">${wkSpark(vals, { labels: wl, fmt: f, min: mn, max: mx, aria: nm(id) + ' ' + l })}<div class="wk-tv">${lv == null ? '<span class="muted">—</span>' : f(lv)} ${vals.filter(v => v != null).length > 1 ? wkDelta(lv, fv, kind, up) : ''}</div></td>`; }).join('')}</tr>`).join('');
+  const trendGrid = `<div class="card"><h3 style="margin-top:0">Each agent over ${D.nWeeks} weeks</h3>
+    <p class="small muted" style="margin-top:0">Each line is one agent's weekly value, oldest week on the left; the big dot is the latest week. The arrow compares the latest week with the first week that has data. A gap means no data that week (off, WhatsApp duty, on leave or not joined yet). Hover a dot for the exact number.</p>
+    <div class="wk-tbl"><table class="wk-trend"><thead><tr><th>Agent</th>${M.map(m => `<th>${m[1]}</th>`).join('')}</tr></thead><tbody>${trendRows || '<tr><td colspan="8" class="muted">No agents in this team.</td></tr>'}</tbody></table></div></div>`;
+  // this week vs last week, by agent
+  const rows = ids.map(id => ({ id, a: A.agent[id], p: P.agent[id] })).sort((x, y) => ((y.a.bk || 0) - (x.a.bk || 0)) || ((y.a.connected || 0) - (x.a.connected || 0)));
   const cell = (v, d) => `<td class="num">${v}${d || ''}</td>`;
-  const tbl = `<div class="card"><h3 style="margin-top:0">By agent</h3><div class="wk-tbl"><table class="wk-table"><thead><tr><th>Agent</th>
+  const tbl = `<div class="card"><h3 style="margin-top:0">By agent — this week vs last week</h3><div class="wk-tbl"><table class="wk-table"><thead><tr><th>Agent</th>
       <th class="num">Calls</th><th class="num">Connected</th><th class="num">Talk time</th><th class="num">CRM logs</th><th class="num">Interested</th>
       <th class="num">Follow-ups on time</th><th class="num">Shift adherence</th><th class="num">Quality /5</th><th class="num">Bookings credited</th></tr></thead><tbody>${
     rows.map(({ id, a, p }) => `<tr><td>${esc(nm(id))}${AGENTS.find(x => x.id === id)?.active ? '' : ' <span class="pill p-gray">inactive</span>'}${teamOf(id) ? `<div class="small muted">${esc(TEAMS.find(x => x.key === teamOf(id))?.label || '')}</div>` : ''}</td>
-      ${cell(n0(a.calls), dn(a.calls, p.calls))}
-      ${cell(`${n0(a.connected)} <span class="small muted">${a.calls ? P1(pct(a.connected, a.calls)) : ''}</span>`, dn(pct(a.connected, a.calls), pct(p.connected, p.calls), 'pts'))}
+      ${cell(a.calls == null ? '—' : n0(a.calls), wkDelta(a.calls, p.calls))}
+      ${cell(a.calls == null ? '—' : `${n0(a.connected)} <span class="small muted">${a.con_rate == null ? '' : P1(a.con_rate)}</span>`, wkDelta(a.con_rate, p.con_rate, 'pts'))}
       ${cell(hms(a.talk), '')}
-      ${cell(a.logs == null ? '—' : n0(a.logs), a.logs == null ? '' : dn(a.logs, p.logs))}
-      ${cell(a.interested == null ? '—' : n0(a.interested), '')}
-      ${cell(a.fu_due ? `${P1(a.fu_rate * 100)} <span class="small muted">${a.fu_on}/${a.fu_due}</span>` : '<span class="muted">none due</span>', a.fu_due && p.fu_due ? dn(a.fu_rate * 100, p.fu_rate * 100, 'pts') : '')}
-      ${cell(a.sh_rate == null ? `<span class="muted">${a.wa_days ? 'WhatsApp duty' : 'not measured'}</span>` : `${P1(a.sh_rate * 100)} <span class="small muted">${a.sh_days}d</span>`, a.sh_rate != null && p.sh_rate != null ? dn(a.sh_rate * 100, p.sh_rate * 100, 'pts') : '')}
-      ${cell(a.q == null ? '<span class="muted">no review</span>' : `${a.q.toFixed(2)} <span class="small muted">${a.q_n}</span>`, a.q != null && p.q != null ? dn(a.q, p.q, 'pts') : '')}
-      ${cell(fmtN(a.bk) + (a.bk ? ` <span class="small muted">${fmtN(a.bk_del)} handed</span>` : ''), dn(a.bk, p.bk))}</tr>`).join('') || '<tr><td colspan="10" class="muted">No agents in this team.</td></tr>'}</tbody></table></div>
+      ${cell(a.logs == null ? '—' : n0(a.logs), wkDelta(a.logs, p.logs))}
+      ${cell(a.interested == null ? '—' : n0(a.interested), wkDelta(a.interested, p.interested))}
+      ${cell(a.fu_due ? `${P1(a.fu_rate)} <span class="small muted">${a.fu_on}/${a.fu_due}</span>` : '<span class="muted">none due</span>', wkDelta(a.fu_rate, p.fu_rate, 'pts'))}
+      ${cell(a.sh_rate == null ? `<span class="muted">${a.wa_days ? 'WhatsApp duty' : 'not measured'}</span>` : `${P1(a.sh_rate)} <span class="small muted">${a.sh_days}d</span>`, wkDelta(a.sh_rate, p.sh_rate, 'pts'))}
+      ${cell(a.q == null ? '<span class="muted">no review</span>' : `${a.q.toFixed(2)} <span class="small muted">${a.q_n}</span>`, wkDelta(a.q, p.q, 'dec'))}
+      ${cell(a.bk == null ? '—' : fmtN(a.bk) + (a.bk ? ` <span class="small muted">${fmtN(a.bk_del)} handed</span>` : ''), wkDelta(a.bk, p.bk))}</tr>`).join('') || '<tr><td colspan="10" class="muted">No agents in this team.</td></tr>'}</tbody></table></div>
     <p class="small muted">Follow-ups: due follow-ups attempted within their window. Shift adherence: measured phone days only — WhatsApp-duty days are not measured. Quality: average of reviewed sample calls. Bookings credited: attributed shares, so one booking split 50/50 counts 0.5 each.</p></div>`;
+  // highlights, trend direction and watch list
+  const half = k => id => { const vals = S.map(s => s.agent[id]?.[k]).filter(v => v != null); if (vals.length < 4) return null; const h = Math.floor(vals.length / 2);
+    const avg = a => a.reduce((x, y) => x + y, 0) / a.length; return avg(vals.slice(-h)) - avg(vals.slice(0, h)); };
+  const moves = [];
+  ids.forEach(id => { [['fu_rate', 'follow-ups on time', 10, 'pts'], ['sh_rate', 'shift adherence', 8, 'pts'], ['con_rate', 'connect rate', 6, 'pts'], ['q', 'call quality', 0.4, 'dec']].forEach(([k, l, thr, kind]) => {
+    const d = half(k)(id); if (d != null && Math.abs(d) >= thr) moves.push({ id, l, d, kind }); }); });
+  const mv = m => `${esc(m.l)} ${m.d > 0 ? '+' : '−'}${m.kind === 'pts' ? Math.abs(m.d).toFixed(1) + ' pts' : Math.abs(m.d).toFixed(2)}`;
+  const grp = list => Object.values(list.reduce((o, m) => ((o[m.id] ||= { id: m.id, items: [] }).items.push(m), o), {}));
+  const fmtMove = g => `<b>${esc(nm(g.id))}</b> — ${g.items.map(mv).join(' · ')}`;
+  const ups = grp(moves.filter(m => m.d > 0)), downs = grp(moves.filter(m => m.d < 0));
   const watch = [];
-  rows.forEach(({ id, a }) => {
-    const w = [];
-    if (a.fu_due && a.fu_rate < 0.8) w.push(`follow-ups on time ${P1(a.fu_rate * 100)} (target 80%)`);
+  rows.forEach(({ id, a }) => { const w = [];
+    if (a.fu_due && a.fu_rate < 80) w.push(`follow-ups on time ${P1(a.fu_rate)} (target 80%)`);
     if (a.fu_resched) w.push(`${a.fu_resched} follow-up${a.fu_resched > 1 ? 's' : ''} moved without a call attempt`);
-    if (a.sh_rate != null && a.sh_rate < 0.9) w.push(`shift adherence ${P1(a.sh_rate * 100)} (target 90%)`);
+    if (a.sh_rate != null && a.sh_rate < 90) w.push(`shift adherence ${P1(a.sh_rate)} (target 90%)`);
     if (a.q != null && a.q < 3) w.push(`call quality ${a.q.toFixed(2)} / 5`);
-    if (a.calls >= 50 && a.logs != null && a.logs < a.connected * 0.5) w.push(`${n0(a.logs)} CRM logs for ${n0(a.connected)} connected calls`);
-    if (w.length) watch.push(`<li><b>${esc(nm(id))}</b>: ${w.map(esc).join(' · ')}</li>`);
-  });
-  const top = rows.filter(r => r.a.bk > 0)[0];
-  const best = rows.filter(r => r.a.fu_due >= 5).sort((x, y) => y.a.fu_rate - x.a.fu_rate)[0];
+    if ((a.calls || 0) >= 50 && a.logs != null && a.logs < a.connected * 0.5) w.push(`${n0(a.logs)} CRM logs for ${n0(a.connected)} connected calls`);
+    if (w.length) watch.push(`<li><b>${esc(nm(id))}</b>: ${w.map(esc).join(' · ')}</li>`); });
+  const top = rows.filter(r => r.a.bk > 0)[0], best = rows.filter(r => r.a.fu_due >= 5).sort((x, y) => y.a.fu_rate - x.a.fu_rate)[0];
   const notes = `<div class="card"><h3 style="margin-top:0">Highlights and watch list</h3>
-    <ul class="wk-watch">${top ? `<li>Most bookings credited: <b>${esc(nm(top.id))}</b> (${fmtN(top.a.bk)})</li>` : ''}${best ? `<li>Best follow-up discipline: <b>${esc(nm(best.id))}</b> (${P1(best.a.fu_rate * 100)}, ${best.a.fu_on}/${best.a.fu_due})</li>` : ''}</ul>
-    ${watch.length ? `<div class="small muted" style="margin-top:8px">Needs attention this week</div><ul class="wk-watch">${watch.join('')}</ul>` : '<p class="small muted">Nobody is below the follow-up, shift or quality thresholds this week.</p>'}</div>`;
-  $('#wk-out').innerHTML = head + tbl + notes;
+    <ul class="wk-watch">${top ? `<li>Most bookings credited this week: <b>${esc(nm(top.id))}</b> (${fmtN(top.a.bk)})</li>` : ''}${best ? `<li>Best follow-up discipline this week: <b>${esc(nm(best.id))}</b> (${P1(best.a.fu_rate)}, ${best.a.fu_on}/${best.a.fu_due})</li>` : ''}</ul>
+    ${ups.length ? `<div class="small muted mt">Improving over the ${D.nWeeks} weeks (recent weeks vs earlier weeks)</div><ul class="wk-watch wk-up">${ups.map(m => `<li>${fmtMove(m)}</li>`).join('')}</ul>` : ''}
+    ${downs.length ? `<div class="small muted mt">Declining over the ${D.nWeeks} weeks</div><ul class="wk-watch wk-down">${downs.map(m => `<li>${fmtMove(m)}</li>`).join('')}</ul>` : ''}
+    ${watch.length ? `<div class="small muted mt">Needs attention this week</div><ul class="wk-watch">${watch.join('')}</ul>` : '<p class="small muted">Nobody is below the follow-up, shift or quality thresholds this week.</p>'}</div>`;
+  const pend = `<div class="card wk-noprint"><div class="row" style="align-items:center;gap:10px"><div class="ld-ring" style="width:22px;height:22px"></div><div><b>Loading the ${D.nWeeks}-week trend…</b><div class="small muted" id="wk-trend-prog">${esc(D.progress)} parts loaded</div></div></div></div>`;
+  $('#wk-out').innerHTML = `<div id="wk-report">${head}${D.partial ? pend : teamTrend + trendGrid}${tbl}${notes}${wkNotesCard()}</div>`;
+}
+// PDF: the report is laid out on its own page (a hidden frame with the app's styles, fixed width) and saved as
+// an A4 landscape file, so the sidebar and screen width never shift or cut it.
+async function wkPdf(){
+  if (!WK.data) return toast('Press Show first.');
+  if (WK.data.partial) return toast('The trend is still loading — try again in a moment.');
+  const btn = $('#wk-pdf'), old = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing PDF…';
+  const ifr = document.createElement('iframe');
+  ifr.setAttribute('aria-hidden', 'true');
+  ifr.style.cssText = 'position:fixed;left:0;top:0;width:1060px;height:900px;opacity:0;pointer-events:none;z-index:-1;border:0';
+  document.body.appendChild(ifr);
+  try {
+    const css = [...document.querySelectorAll('style')].map(s => s.textContent).join('\n');
+    const links = [...document.querySelectorAll('link[rel="stylesheet"]')].map(l => l.outerHTML).join('');
+    const body = $('#wk-report').cloneNode(true); body.removeAttribute('id'); body.querySelectorAll('.wk-noprint').forEach(e => e.remove());
+    const doc = ifr.contentDocument;
+    doc.open();
+    doc.write(`<!doctype html><html><head><meta charset="utf-8">${links}<style>${css}</style><style>body{margin:0;background:#fff;width:1060px}#pdf-root{width:1060px}.card{box-shadow:none;border:1px solid #e5e5e5;margin:0 0 12px}.wk-tbl{overflow:visible;width:auto;min-width:0}.kpis{grid-template-columns:repeat(6,1fr)}.wk-chart{width:490px;height:166px}.wk-tcell{min-width:0}.wk-trend th,.wk-trend td{padding-left:4px;padding-right:4px}.wk-table th,.wk-table td{white-space:normal;padding-left:5px;padding-right:5px;font-size:11.5px}.wk-table th{font-size:10px}</style></head><body><div id="pdf-root">${body.innerHTML}</div></body></html>`);
+    doc.close();
+    await new Promise((ok, bad) => { const s = doc.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; s.onload = ok; s.onerror = () => bad(new Error('Could not load the PDF tool — check the connection or use Print instead.')); doc.head.appendChild(s); });
+    try { await doc.fonts?.ready; } catch (e) {}
+    await wkSleep(200);
+    const name = `Thrivve weekly report ${WK.data.cur.from} to ${WK.data.cur.to}.pdf`;
+    const opt = { margin: [8, 8, 8, 8], filename: name, image: { type: 'jpeg', quality: 0.96 },
+      html2canvas: { scale: 2, backgroundColor: '#ffffff', windowWidth: 1060 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+      pagebreak: { mode: ['css', 'legacy'], avoid: ['.kpi', 'tr', 'li', '.wk-chbox', '.wk-head', '.wk-note-row', 'h3'] } };
+    // options are rebuilt inside the frame: the PDF tool checks for its own frame's arrays
+    const blob = await ifr.contentWindow.html2pdf().set(ifr.contentWindow.JSON.parse(JSON.stringify(opt))).from(doc.getElementById('pdf-root')).outputPdf('blob');
+    const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('PDF downloaded ✓');
+  } catch (e) { toast(e.message || String(e)); }
+  finally { ifr.remove(); btn.disabled = false; btn.textContent = old; }
 }
 $('#wk-go').onclick = loadWeekly;
 $('#wk-prev').onclick = () => { $('#wk-start').value = addDays(wkSat($('#wk-start').value || WK.start), -7); loadWeekly(); };
 $('#wk-next').onclick = () => { $('#wk-start').value = addDays(wkSat($('#wk-start').value || WK.start), 7); loadWeekly(); };
 $('#wk-start').onchange = () => { $('#wk-start').value = wkSat($('#wk-start').value); };
+$('#wk-notes').onclick = wkOpenNotes;
+$('#wk-pdf').onclick = wkPdf;
 $('#wk-print').onclick = () => { if (!WK.data) return toast('Press Show first.'); const old = document.title; document.title = `Thrivve weekly report ${WK.data.cur.from} to ${WK.data.cur.to}`; window.print(); setTimeout(() => document.title = old, 1000); };
 
 boot();
