@@ -266,6 +266,9 @@ table.heat th.rk.click,table.heat tfoot td[data-ht]{cursor:pointer}table.heat th
 .pill.p-brand{background:#f4ecfa;color:var(--brand);font-weight:600;text-transform:none;letter-spacing:0;vertical-align:1px}
 .kpi.kpi-top .n{font-size:20px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+.on-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle;background:#9aa3ad}
+.on-dot.g{background:#1f9d55}.on-dot.a{background:#d69e2e}.on-dot.r{background:#d64545}
+#on-out td{vertical-align:middle}
 /* Weekly report */
 .wk-head{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .wk-head h2{margin:0}
@@ -370,6 +373,7 @@ table.heat th.rk.click,table.heat tfoot td[data-ht]{cursor:pointer}table.heat th
       <button class="tab" data-v="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Reports</span></button>
       <div class="nav-g" data-group>Management</div>
       <button class="tab" data-perm="performance" data-v="perf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20v-5M12 20V10M18 20V4"/></svg><span>Performance</span></button>
+      <button class="tab" data-perm="performance" data-v="online"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/></svg><span>Online now</span></button>
       <button class="tab" data-perm="performance" data-v="weekly"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M8 2v4M16 2v4M7 14h4M7 17.5h7"/></svg><span>Weekly report</span></button>
       <button class="tab" data-perm="quality" data-v="quality"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><span>Quality</span></button>
       <button class="tab" data-perm="review" data-v="review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></svg><span>Review list</span></button>
@@ -470,6 +474,11 @@ table.heat th.rk.click,table.heat tfoot td[data-ht]{cursor:pointer}table.heat th
       </div>
       <div class="card"><h3 style="margin-top:0">Booking credit (attributed shares)</h3><div id="pf-credit"></div></div>
       <div class="card"><h3 style="margin-top:0">Away beyond breaks</h3><p class="small muted" style="margin-top:0">Shift time with no call, no ringing and not Available (Away or logged out), minus the allowed break and after-call time and minus work documented in the CRM. WhatsApp-duty days and days without full Maqsam data are not counted.</p><div id="pf-away"></div></div>
+    </section>
+    <section id="v-online" class="hide">
+      <div class="bar"><div><h1>Online now</h1><div class="small muted">Who has the CRM open, their Maqsam state and today's shift. Refreshes every 30 seconds.</div></div>
+        <div class="row" style="gap:8px;align-items:flex-end"><div class="f" style="max-width:200px"><label>Team</label><select id="on-team"></select></div><button class="btn ghost" id="on-go">Refresh</button></div></div>
+      <div id="on-out"><p class="muted small">Loading…</p></div>
     </section>
     <section id="v-weekly" class="hide">
       <div class="bar wk-noprint"><div><h1>Weekly report</h1><div class="small muted">The whole team on one page for one week (Saturday–Friday): this week against last week, and each agent's trend over several weeks. Add notes, then download it as PDF.</div></div></div>
@@ -881,6 +890,7 @@ async function boot(){
   $('#fa-from').value = addDays(t, -30); $('#fa-to').value = t; $('#pf-from').value = addDays(t, -30); $('#pf-to').value = addDays(t, -1); $('#rv-from').value = addDays(t, -14); $('#rv-to').value = t; $('#qa-day').value = addDays(t, -1); $('#b-from').value = addDays(t, -30); $('#b-to').value = t;
   $('#mp-from').value = addDays(t, -30); $('#mp-to').value = addDays(t, -1);
   $('#mp-agent').innerHTML = '<option value="">Me</option>' + AGENTS.filter(a => a.role === 'agent' && a.active).map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+  startPresence();
   show(location.hash === '#metabase-relay' ? 'imports' : (location.hash.slice(1) || 'queue'));
   if (location.hash === '#metabase-relay' && window.opener && ME.role === 'admin') window.opener.postMessage({ type: 'thrivve-ready' }, MB_ORIGIN);
 }
@@ -920,7 +930,7 @@ sb.auth.onAuthStateChange(async (ev) => {
 $('#logout').onclick = async () => { await sb.auth.signOut(); location.hash = ''; showLogin(); };
 
 // ---------------- nav + permissions ----------------
-const VIEW_PERM = { bookdash: 'bookings', calldash: 'performance', perf: 'performance', weekly: 'performance', quality: 'quality', review: 'review', followups: 'followups', bookings: 'bookings', lists: 'lists', settings: 'settings', imports: 'imports', team: 'team' };
+const VIEW_PERM = { bookdash: 'bookings', calldash: 'performance', perf: 'performance', weekly: 'performance', online: 'performance', quality: 'quality', review: 'review', followups: 'followups', bookings: 'bookings', lists: 'lists', settings: 'settings', imports: 'imports', team: 'team' };
 function applyPerms(){
   $$('[data-perm]').forEach(e => e.classList.toggle('hide', !can(e.dataset.perm)));
   $$('#nav [data-group]').forEach(g => { let n = g.nextElementSibling, any = false;
@@ -935,7 +945,7 @@ function show(v){
   $('#mtop-t').textContent = $('#nav .tab.on span')?.textContent || '';
   window.scrollTo(0, 0);
   location.hash = v;
-  ({bookdash: loadBookDash, calldash: loadCallDash, team: loadTeam, queue: loadQueue, myperf: loadMyPerf, reports: loadReports, lists: loadLists, settings: loadSettings, perf: loadPerf, weekly: loadWeekly, quality: loadQuality, review: loadReview, followups: loadAdherence, bookings: loadBookings, imports: loadImports, schedule: loadSchedule})[v]?.();
+  ({bookdash: loadBookDash, calldash: loadCallDash, team: loadTeam, queue: loadQueue, myperf: loadMyPerf, reports: loadReports, lists: loadLists, settings: loadSettings, perf: loadPerf, weekly: loadWeekly, online: loadOnline, quality: loadQuality, review: loadReview, followups: loadAdherence, bookings: loadBookings, imports: loadImports, schedule: loadSchedule})[v]?.();
 }
 $('#nav').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { show(b.dataset.v); document.body.classList.remove('nav-open'); } };
 $('#nav-toggle').onclick = () => document.body.classList.toggle('nav-open');
@@ -3211,6 +3221,52 @@ $('#wk-start').onchange = () => { $('#wk-start').value = wkSat($('#wk-start').va
 $('#wk-notes').onclick = wkOpenNotes;
 $('#wk-pdf').onclick = wkPdf;
 $('#wk-print').onclick = () => { if (!WK.data) return toast('Press Show first.'); const old = document.title; document.title = `Thrivve weekly report ${WK.data.cur.from} to ${WK.data.cur.to}`; window.print(); setTimeout(() => document.title = old, 1000); };
+
+// ---------------- Online now ----------------
+// heartbeat: every minute while signed in, and whenever the tab is shown or hidden
+async function presencePing(){ try { if (ME) await sb.rpc('presence_ping', { p_view: (location.hash.slice(1) || 'queue').slice(0, 40), p_visible: document.visibilityState === 'visible' }); } catch (e) {} }
+function startPresence(){
+  presencePing(); clearInterval(window.__presT); window.__presT = setInterval(presencePing, 60 * 1000);
+  if (!window.__presV) { window.__presV = true; document.addEventListener('visibilitychange', presencePing); window.addEventListener('hashchange', presencePing); }
+}
+const ON = { timer: null };
+function onRiyadhMin(){ const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()); return (+p.find(x => x.type === 'hour').value % 24) * 60 + +p.find(x => x.type === 'minute').value; }
+const onHM = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+function onAgo(t){ if (!t) return ''; const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min ago'; }
+async function loadOnline(){
+  if (!$('#on-team').options.length) { $('#on-team').innerHTML = '<option value="__sales">Sales teams</option>' + teamFilterOpts(); $('#on-team').onchange = loadOnline; $('#on-go').onclick = loadOnline; }
+  clearInterval(ON.timer); ON.timer = setInterval(() => { if ($('#v-online').classList.contains('hide')) return clearInterval(ON.timer); loadOnline(); }, 30 * 1000);
+  const { data, error } = await sb.rpc('presence_board');
+  if (error) return $('#on-out').innerHTML = `<p class="err">${esc(error.message)}</p>`;
+  const team = $('#on-team').value, now = onRiyadhMin(), today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' });
+  const rows = (data || []).map(r => ({ ...r, a: AGENTS.find(a => a.id === r.agent_id) })).filter(r => r.a && (team === '__sales' ? isSales(r.a) : inTeam(r.a, team)));
+  for (const r of rows) {
+    const age = r.last_seen ? (Date.now() - new Date(r.last_seen)) / 60000 : Infinity;
+    r.crm = age <= 2.5 ? (r.visible ? 'g' : 'a') : 'x';
+    r.seenToday = r.last_seen && new Date(r.last_seen).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }) === today;
+    r.mq = r.maqsam_state === 'available' ? 'g' : r.maqsam_state === 'away' ? 'a' : 'x';
+    r.onShift = false; r.shiftTxt = '';
+    if (r.shift_status === 'on' && r.shift_start != null && r.shift_minutes) {
+      const [h, m] = r.shift_start.split(':').map(Number), st = h * 60 + m, en = st + r.shift_minutes;
+      r.onShift = (now >= st && now < en) || (en > 1440 && now < en - 1440);
+      r.shiftTxt = onHM(st) + '–' + onHM(en) + (r.whatsapp_duty ? ' · WhatsApp duty' : '');
+    } else r.shiftTxt = ({ off: 'Day off', approved_absence: 'Approved absence', public_holiday: 'Public holiday', unknown: 'Not set', on: 'On (no time set)' })[r.shift_status] || 'No schedule';
+    r.flag = r.onShift && r.crm === 'x' && r.mq === 'x';
+    r.rank = r.flag ? 0 : r.crm === 'g' ? 1 : r.crm === 'a' ? 2 : r.mq !== 'x' ? 3 : r.onShift ? 4 : 5;
+  }
+  rows.sort((x, y) => x.rank - y.rank || x.a.name.localeCompare(y.a.name));
+  const viewName = v => $(`#nav [data-v="${v}"] span`)?.textContent || v || '';
+  const k = (n, l) => `<div class="kpi"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  const maqT = rows.map(r => r.maqsam_polled).filter(Boolean).sort().pop();
+  $('#on-out').innerHTML = `<div class="kpis">${k(rows.filter(r => r.crm !== 'x').length, 'CRM open now')}${k(rows.filter(r => r.mq === 'g').length, 'Available in Maqsam')}${k(rows.filter(r => r.onShift).length, 'On shift now')}${k(rows.filter(r => r.flag).length, 'On shift but not online')}</div>
+  <div class="card"><div class="tbl"><table><tr><th>Agent</th><th>CRM</th><th>Maqsam</th><th>Shift today</th><th>Logs today</th><th>Last log</th></tr>${rows.map(r => `<tr${r.flag ? ' style="background:rgba(214,69,69,.07)"' : ''}>
+    <td><b>${esc(r.a.name)}</b>${r.flag ? '<div class="small" style="color:#c53030">On shift, not online</div>' : ''}</td>
+    <td>${r.crm === 'g' ? `<span class="on-dot g"></span>Open · ${esc(viewName(r.view))}` : r.crm === 'a' ? `<span class="on-dot a"></span>Open in background` : `<span class="on-dot"></span>Offline<div class="small muted">${r.seenToday ? 'last seen ' + fmtTime(r.last_seen) + ' (' + onAgo(r.last_seen) + ')' : r.last_seen ? 'last seen ' + fmtDT(r.last_seen) : 'not seen yet'}</div>`}${r.crm !== 'x' && r.first_seen_today ? `<div class="small muted">since ${fmtTime(r.first_seen_today)}</div>` : ''}</td>
+    <td><span class="on-dot ${r.mq === 'x' ? '' : r.mq}"></span>${esc(r.maqsam_state ? r.maqsam_state[0].toUpperCase() + r.maqsam_state.slice(1) : 'Unknown')}</td>
+    <td>${esc(r.shiftTxt)}${r.onShift ? ' <span class="pill p-green">now</span>' : ''}</td>
+    <td>${r.logs_today}</td><td class="small">${r.last_log ? fmtTime(r.last_log) + '<div class="muted">' + onAgo(r.last_log) + '</div>' : '—'}</td></tr>`).join('')}</table></div>
+  <p class="small muted" style="margin-bottom:0">CRM: <span class="on-dot g"></span>open and on screen · <span class="on-dot a"></span>open in a background tab · <span class="on-dot"></span>no signal for over 2 minutes. Maqsam state checked ${maqT ? fmtTime(maqT) : '—'}. Times are Riyadh time. Updated ${new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Riyadh' })}.</p></div>`;
+}
 
 boot();
 </script>
