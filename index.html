@@ -125,7 +125,17 @@ h1,h2,h3,b,strong{color:var(--ink)}
 .side-brand svg{height:28px;width:auto}
 .side-brand .tag{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--brand);background:var(--brand-soft);border-radius:6px;padding:2px 6px;margin-left:2px}
 #nav{flex:1;overflow-y:auto;padding:4px 12px 12px;display:flex;flex-direction:column;gap:2px}
-.nav-g{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#98a2b3;padding:14px 10px 6px}
+.nav-g{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#98a2b3;padding:14px 10px 6px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;border-radius:6px}
+.nav-g:hover,.nav-g:focus-visible{color:var(--ink);outline:none}
+.nav-g::after{content:"";width:6px;height:6px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg);margin:0 4px 3px 0;transition:transform .15s}
+.nav-g.col::after{transform:rotate(-45deg);margin-bottom:0}
+.nav-g .g-dot{display:none;margin-left:auto;margin-right:8px;width:7px;height:7px;border-radius:50%;background:var(--red)}
+.nav-g.col.has-badge .g-dot{display:inline-block}
+#nav .tab.nav-col:not(.on){display:none}
+.fz-head{cursor:pointer;user-select:none;margin-bottom:0}.fz-head h2{display:flex;align-items:center;gap:8px}
+.fz-chev{width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .15s;margin-top:-3px}
+#fz.col .fz-chev{transform:rotate(-45deg);margin-top:0} #fz.col #fz-body{display:none} #fz:not(.col) .fz-head{margin-bottom:12px}
+.fz-chips{flex-wrap:wrap}
 .tab{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--text);font-weight:500;font-size:14px;position:relative}
 .tab svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#667085}
 .tab:hover{background:#f5f5f6;color:var(--ink)}
@@ -414,6 +424,27 @@ table.heat th.rk.click,table.heat tfoot td[data-ht]{cursor:pointer}table.heat th
         </div>
       </div>
       <div class="kpis" id="q-kpis"></div>
+      <div class="card" id="fz">
+        <div class="grp-h fz-head" id="fz-head" role="button" tabindex="0" aria-expanded="true">
+          <h2><span class="fz-chev"></span> Find follow-ups</h2><span class="small muted">Past or upcoming, by due date</span>
+        </div>
+        <div id="fz-body">
+          <div class="seg fz-chips" id="fz-quick">
+            <button data-r="last30">Last 30 days</button><button data-r="last7">Last 7 days</button><button data-r="yesterday">Yesterday</button><button data-r="today">Today</button>
+            <button data-r="tomorrow">Tomorrow</button><button data-r="next7" class="on">Next 7 days</button><button data-r="next30">Next 30 days</button><button data-r="month">This month</button>
+          </div>
+          <div class="row" style="margin-top:10px;align-items:flex-end">
+            <div class="f" style="max-width:160px"><label>From (due)</label><input type="date" id="fz-from"></div>
+            <div class="f" style="max-width:160px"><label>To</label><input type="date" id="fz-to"></div>
+            <div class="f" style="max-width:170px"><label>Status</label><select id="fz-status"><option value="open">Open (not done yet)</option><option value="closed">Closed</option><option value="all">All</option></select></div>
+            <div class="f" style="max-width:160px"><label>Stage</label><select id="fz-stage"><option value="">All stages</option></select></div>
+            <div class="f" style="max-width:200px"><label>Name or phone</label><input id="fz-q" placeholder="Search…"></div>
+            <button class="btn" id="fz-go">Show</button>
+          </div>
+          <div id="fz-sum" class="small muted" style="margin-top:10px"></div>
+          <div id="fz-out"></div><div id="fz-pg"></div>
+        </div>
+      </div>
       <div id="q-groups"></div>
     </section>
 
@@ -1021,8 +1052,10 @@ async function loadQueue(){
   if (!agent) $('#nav-over').textContent = data.overdue.length || '';
   $('#q-sub').textContent = `${agent ? nm(agent) : 'You'} · updated ${fmtWhen(data.generated_at)}`;
   $('#q-kpis').innerHTML = TGROUPS.map(([k,l,c]) => `<a class="kpi kpi-link" href="#grp-${k}"><div class="n ${k === 'overdue' && data[k].length ? 'tx-red' : ''}">${data[k].length}</div><div class="l">${l}</div></a>`).join('')
-    + `<div class="kpi"><div class="n">${data.upcoming_count}</div><div class="l">Later (scheduled)</div></div>`;
+    + `<a class="kpi kpi-link" href="#fz" id="q-later" title="See them in Find follow-ups"><div class="n">${data.upcoming_count}</div><div class="l">Later (scheduled)</div></a>`;
+  $('#q-later').onclick = e => { e.preventDefault(); fzToggle(false); $('#fz-status').value = 'open'; fzSetRange('next30'); fzLoad(); $('#fz').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   renderToday();
+  if (!$('#fz').classList.contains('col') && !FZ.loaded) fzLoad();
 }
 function renderToday(){
   const d = TQ.data;
@@ -1041,7 +1074,89 @@ function renderGroup(k){
       <td class="small">${esc(optLabel('car_model', r.car || r.vehicle) || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Nothing here.</p>';
   if (rows.length > 20) pager($('#tq-pg-' + k), st, rows.length, () => renderGroup(k)); else $('#tq-pg-' + k).innerHTML = '';
 }
-$('#q-agent').onchange = loadQueue; $('#q-refresh').onclick = loadQueue;
+// ---------------- Find follow-ups (Today) ----------------
+const FZ = { rows: [], pg: { page: 0, size: pgSize() }, r: 'next7', loaded: false };
+const FZ_KEY = 'thrivve_fz_collapsed';
+const FZ_CLOSE = { rescheduled: 'Rescheduled', lead_closed: 'Customer closed', handoff: 'Handed off', reassigned: 'Reassigned' };
+function fzRange(r){
+  const t = todayRiyadh();
+  return ({ last30: [addDays(t, -30), addDays(t, -1)], last7: [addDays(t, -7), addDays(t, -1)], yesterday: [addDays(t, -1), addDays(t, -1)], today: [t, t],
+            tomorrow: [addDays(t, 1), addDays(t, 1)], next7: [t, addDays(t, 7)], next30: [t, addDays(t, 30)],
+            month: [t.slice(0, 8) + '01', addDays(addDays(t.slice(0, 8) + '01', 32).slice(0, 8) + '01', -1)] })[r];
+}
+function fzSetRange(r){
+  FZ.r = r; const [a, b] = fzRange(r); $('#fz-from').value = a; $('#fz-to').value = b;
+  $$('#fz-quick button').forEach(x => x.classList.toggle('on', x.dataset.r === r));
+  if (['last30', 'last7', 'yesterday'].includes(r) && $('#fz-status').value === 'closed') $('#fz-status').value = 'open';
+}
+async function fzLoad(){
+  const from = $('#fz-from').value, to = $('#fz-to').value;
+  if (!from || !to) return toast('Pick a from and to date.');
+  const agent = can('all_leads') ? ($('#q-agent').value || null) : null;
+  $('#fz-sum').textContent = 'Loading…';
+  const { data, error } = await sb.rpc('find_followups', { p_from: from, p_to: to, p_status: $('#fz-status').value, p_stage: $('#fz-stage').value || null, p_q: $('#fz-q').value || null, p_agent: agent });
+  if (error) { $('#fz-sum').textContent = ''; $('#fz-out').innerHTML = `<p class="err">${esc(error.message)}</p>`; $('#fz-pg').innerHTML = ''; return; }
+  FZ.rows = data.rows; FZ.pg.page = 0; FZ.loaded = true;
+  const now = Date.now(), missed = data.rows.filter(r => !r.closed_at && new Date(r.due_at) < now).length;
+  $('#fz-sum').innerHTML = `<b>${data.total.toLocaleString('en')}</b> follow-up${data.total === 1 ? '' : 's'} due ${fmtD(from)} – ${fmtD(to)}${agent ? ' · ' + esc(nm(agent)) : ''}`
+    + (missed ? ` · <span class="tx-red">${missed} past due and still open</span>` : '') + (data.total > data.limit ? ` · showing the first ${data.limit}` : '');
+  fzRender();
+}
+function fzRender(){
+  const rows = FZ.rows, st = FZ.pg, now = Date.now(), slice = rows.slice(st.page * st.size, (st.page + 1) * st.size);
+  const status = r => r.closed_at ? `<span class="pill p-gray">${esc(FZ_CLOSE[r.close_reason] || 'Closed')}</span><div class="small muted">${fmtWhen(r.closed_at)}</div>`
+    : new Date(r.due_at) < now ? `<span class="pill p-red">Missed</span><div class="small tx-red">${ago(r.due_at)}</div>` : '<span class="pill p-green">Open</span>';
+  $('#fz-out').innerHTML = rows.length ? `<div class="tbl"><table><thead><tr><th>Due</th><th>Customer</th><th>Status</th><th>Stage</th><th>Last outcome</th><th>Last contact</th><th>Car</th></tr></thead><tbody>${
+    slice.map(r => `<tr class="click" data-lead="${r.lead_id}"><td class="nowrap">${fmtDay(r.due_at)}${r.time_set === false ? '<div class="small muted">time not set</div>' : ''}</td>
+      <td><b>${esc(r.name || '—')}</b><div class="small muted ltr">${esc(r.phone)}</div>${r.handed_off ? '<span class="pill p-purple">Handed to you</span>' : ''}${r.note ? `<div class="small muted">${esc(r.note)}</div>` : ''}</td>
+      <td>${status(r)}</td><td>${stagePill(r.stage)}</td>
+      <td class="small">${esc(optLabel('call_outcome', r.last_outcome)) || '<span class="muted">—</span>'}</td>
+      <td class="small nowrap">${r.last_contact_at ? fmtWhen(r.last_contact_at) : '<span class="muted">—</span>'}</td>
+      <td class="small">${esc(optLabel('car_model', r.car) || '')}</td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="muted small">No follow-ups in this range.</p>';
+  if (rows.length > st.size || st.page) pager($('#fz-pg'), st, rows.length, fzRender); else $('#fz-pg').innerHTML = '';
+}
+function fzToggle(force){
+  const col = force ?? !$('#fz').classList.contains('col');
+  $('#fz').classList.toggle('col', col); $('#fz-head').setAttribute('aria-expanded', !col);
+  try { localStorage.setItem(FZ_KEY, col ? '1' : '0'); } catch {}
+  if (!col && !FZ.loaded) fzLoad();
+}
+$('#fz-stage').innerHTML = '<option value="">All stages</option>' + Object.entries(STAGE).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join('');
+$('#fz-quick').onclick = e => { const b = e.target.closest('button[data-r]'); if (b) { fzSetRange(b.dataset.r); fzLoad(); } };
+['fz-from', 'fz-to'].forEach(id => $('#' + id).onchange = () => $$('#fz-quick button').forEach(x => x.classList.remove('on')));
+$('#fz-go').onclick = fzLoad; $('#fz-status').onchange = fzLoad; $('#fz-stage').onchange = fzLoad;
+$('#fz-q').onkeydown = e => { if (e.key === 'Enter') fzLoad(); };
+$('#fz-head').onclick = () => fzToggle(); $('#fz-head').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fzToggle(); } };
+$('#fz-out').onclick = e => { const tr = e.target.closest('tr[data-lead]'); if (tr) openLead({ lead: tr.dataset.lead }); };
+fzSetRange('next7');
+(() => { let c = false; try { c = localStorage.getItem(FZ_KEY) === '1'; } catch {} $('#fz').classList.toggle('col', c); $('#fz-head').setAttribute('aria-expanded', !c); })();
+
+// ---------------- sidebar groups: open / close with the arrow ----------------
+const NAV_KEY = 'thrivve_nav_collapsed';
+let NAVC; try { NAVC = new Set(JSON.parse(localStorage.getItem(NAV_KEY) || '["Setup"]')); } catch { NAVC = new Set(['Setup']); }
+function applyNavCollapse(){
+  $$('#nav .nav-g').forEach(g => {
+    const key = g.dataset.key ||= g.textContent.trim(), col = NAVC.has(key);
+    if (!g.querySelector('.g-dot')) g.insertAdjacentHTML('beforeend', '<span class="g-dot" aria-hidden="true"></span>');
+    g.classList.toggle('col', col); g.setAttribute('role', 'button'); g.tabIndex = 0; g.setAttribute('aria-expanded', !col);
+    g.title = col ? 'Show ' + key : 'Hide ' + key;
+    let n = g.nextElementSibling, badge = false;
+    while (n && !n.matches('.nav-g')) { if (n.matches('.tab')) { n.classList.toggle('nav-col', col); if (n.querySelector('.badge')?.textContent) badge = true; } n = n.nextElementSibling; }
+    g.classList.toggle('has-badge', badge);
+  });
+}
+function navToggle(g){
+  const key = g.dataset.key; NAVC.has(key) ? NAVC.delete(key) : NAVC.add(key);
+  try { localStorage.setItem(NAV_KEY, JSON.stringify([...NAVC])); } catch {}
+  applyNavCollapse();
+}
+$('#nav').addEventListener('click', e => { const g = e.target.closest('.nav-g'); if (g) navToggle(g); });
+$('#nav').addEventListener('keydown', e => { const g = e.target.closest('.nav-g'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); navToggle(g); } });
+new MutationObserver(() => applyNavCollapse()).observe($('#nav-over'), { childList: true, characterData: true, subtree: true });
+applyNavCollapse();
+
+$('#q-agent').onchange = () => { loadQueue(); if (FZ.loaded) fzLoad(); }; $('#q-refresh').onclick = () => { loadQueue(); if (FZ.loaded) fzLoad(); };
 $('#q-groups').onclick = e => { const tr = e.target.closest('tr[data-lead]'); if (tr) openLead({ lead: tr.dataset.lead }); };
 $('#q-open').onclick = () => openLead({ phone: $('#q-phone').value });
 $('#q-phone').onkeydown = e => { if (e.key === 'Enter') $('#q-open').click(); };
