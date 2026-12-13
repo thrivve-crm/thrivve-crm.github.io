@@ -64,7 +64,7 @@ pre{white-space:pre-wrap;font-size:12px;background:#f2f4f7;padding:10px;border-r
 .scx{overflow-x:auto} .scx table{min-width:max-content} .scx td,.scx th{padding:4px;border-bottom:1px solid #f0f2f5;text-align:center;vertical-align:middle}
 .scx th.d{font-size:12px;line-height:1.2;color:var(--muted)} .scx th.d.today{color:var(--brand);font-weight:700}
 .scx .nm{position:sticky;left:0;background:#fff;text-align:left;min-width:170px;z-index:1} .scx .nm small{display:block;color:var(--muted);font-size:11.5px}
-.scx tr.me td.nm{box-shadow:inset 3px 0 0 var(--brand)} .scx td.wk{border-left:2px solid var(--line)}
+.scx tr.me td.nm{box-shadow:inset 3px 0 0 var(--brand)} .scx .sc-hide{float:right;margin:2px 0 0 6px;border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;font-size:11px;padding:1px 6px;cursor:pointer;opacity:0;transition:opacity .15s} .scx tr:hover .sc-hide{opacity:1} .scx .sc-hide:hover{color:var(--brand);border-color:var(--brand)} .scx td.wk{border-left:2px solid var(--line)}
 .scx td .sc{cursor:default} .can-edit .scx td .sc{cursor:pointer} .can-edit .scx td .sc:hover{outline:2px solid var(--brand)}
 .chip{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:11.5px;background:#fff} .can-edit .chip{cursor:pointer}
 .sc-pop{position:fixed;z-index:30;max-height:calc(100vh - 16px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(16,24,40,.18);padding:12px;width:290px}
@@ -603,7 +603,9 @@ table.heat th.rk.click,table.heat tfoot td[data-ht]{cursor:pointer}table.heat th
           <span style="flex:1"></span>
           <button class="btn ghost" id="sc-copy">Copy previous week → this week</button>
           <button class="btn ghost" id="sc-add">+ Add employee</button>
+          <button class="btn ghost" id="sc-hidden-btn" title="People hidden from the schedule. Their shifts and history are kept.">Hidden (0)</button>
         </div>
+        <div class="card hide" id="sc-hidden" style="margin-top:10px;padding:10px 12px;box-shadow:none;border:1px dashed var(--line)"></div>
         <div class="row" style="margin-top:8px;gap:6px">
           <span class="sc sc-on">09:00</span><span class="sc sc-wa">10:00 <b>WA</b></span><span class="sc sc-off">OFF</span><span class="sc sc-ph">PH</span><span class="sc sc-abs">Absence</span><span class="sc sc-unk">? check</span><span class="sc sc-empty">— not set</span>
         </div>
@@ -2029,7 +2031,7 @@ function renderPeople(){
       <td><select class="tm-sales">${['both','opener','closer'].map(r => `<option value="${r}" ${p.sales_role === r ? 'selected' : ''}>${r[0].toUpperCase() + r.slice(1)}</option>`).join('')}</select></td>
       <td><select class="tm-tm">${teamOptions(p.team || '')}</select></td>
       <td><label class="switch" title="Counted in Performance"><input type="checkbox" class="tm-perf" ${p.in_performance ? 'checked' : ''}><span></span></label></td>
-      <td><label class="switch" title="On the team schedule"><input type="checkbox" class="tm-sched" ${p.on_schedule ? 'checked' : ''}><span></span></label></td>
+      <td><label class="switch" title="Shown on the team schedule (off = hidden; shifts and history are kept)"><input type="checkbox" class="tm-sched" ${p.on_schedule ? 'checked' : ''}><span></span></label></td>
       <td><label class="switch"><input type="checkbox" class="tm-active" ${p.active ? 'checked' : ''}><span></span></label></td>
       <td class="small nowrap"><label class="switch" title="Can sign in to the CRM"><input type="checkbox" class="tm-signin" ${p.can_sign_in !== false ? 'checked' : ''}><span></span></label>
         ${p.can_sign_in === false ? '<span class="pill p-gray" title="Calls and numbers only — no CRM access">No access</span>' : p.signed_in ? '<span class="pill p-green">Signed in</span>' : '<span class="pill p-gray" title="Has not signed in yet">Invited</span>'}</td>
@@ -2586,16 +2588,17 @@ async function loadSchedule(){
   const from = SC.view === 'calendar' ? addDays(SC.month || SC.start.slice(0, 8) + '01', -7) : SC.start;
   const to = SC.view === 'calendar' ? addDays(SC.month || SC.start.slice(0, 8) + '01', 45) : addDays(SC.start, SC.weeks * 7 - 1);
   const [t, s, b] = await Promise.all([
-    sb.from('agents').select('id,name,email,role,active,on_schedule,schedule_order,default_location').eq('on_schedule', true).order('schedule_order', { nullsFirst: false }).order('name'),
+    sb.from('agents').select('id,name,email,role,active,on_schedule,schedule_order,default_location').order('schedule_order', { nullsFirst: false }).order('name'),
     sb.from('agent_schedule').select('*').gte('work_date', from).lte('work_date', to),
     sb.from('break_sets').select('*').order('id')]);
   if (t.error || s.error) return $('#sc-body').innerHTML = `<p class="err">${esc((t.error || s.error).message)}</p>`;
-  SC.team = (t.data || []).sort((x, y) => (x.schedule_order ?? 1e9) - (y.schedule_order ?? 1e9) || x.name.localeCompare(y.name)); SC.sets = b.data || [];
+  const all = (t.data || []).sort((x, y) => (x.schedule_order ?? 1e9) - (y.schedule_order ?? 1e9) || x.name.localeCompare(y.name));
+  // on_schedule = false means "hidden from the schedule": the person and all their shifts stay in the database (attendance, history), they just don't show here
+  SC.team = all.filter(m => m.on_schedule);
+  SC.hidden = all.filter(m => !m.on_schedule && (m.active || m.schedule_order != null)).sort((x, y) => (y.active - x.active) || x.name.localeCompare(y.name));
+  SC.sets = b.data || [];
   SC.map = new Map((s.data || []).map(r => [scKey(r.work_date, r.agent_id), r]));
-  // anyone with a row in range who is no longer on the roster still shows (history stays visible)
-  const extra = [...new Set((s.data || []).map(r => r.agent_id))].filter(id => !SC.team.some(m => m.id === id));
-  extra.forEach(id => { const a = AGENTS.find(x => x.id === id); if (a) SC.team.push({ ...a, on_schedule: false }); });
-  renderSchedule();
+  renderSchedule(); scHiddenRender();
 }
 function scDays(){ return Array.from({ length: SC.weeks * 7 }, (_, i) => addDays(SC.start, i)); }
 function scTeamFiltered(){
@@ -2640,14 +2643,14 @@ function scMatrix(days){
     const rs = days.map(d => SC.map.get(scKey(d, m.id)));
     const shifts = rs.filter(r => r?.status === 'on').length, wa = rs.filter(r => r?.whatsapp_duty).length;
     const meta = scWeekMeta(m.id, weeks[0]);
-    return `<tr class="${m.id === ME.id ? 'me' : ''}"><td class="nm"><b>${esc(m.name)}</b><small>${shifts} shifts · ${wa} WA${m.on_schedule ? '' : ' · not on roster'}</small></td>
+    return `<tr class="${m.id === ME.id ? 'me' : ''}"><td class="nm">${scEdit() ? `<button class="sc-hide" data-hide="${m.id}" title="Hide ${esc(m.name)} from the schedule (shifts and history are kept)">Hide</button>` : ''}<b>${esc(m.name)}</b><small>${shifts} shifts · ${wa} WA</small></td>
       <td><span class="chip" data-meta="loc" data-a="${m.id}">${esc(meta.loc || m.default_location || '—')}</span></td>
       <td><span class="chip" data-meta="bs" data-a="${m.id}">${meta.bs ? 'Set ' + meta.bs : 'Set —'}</span></td>
       ${days.map((d, i) => `<td class="${i % 7 === 0 && i ? 'wk' : ''}" data-d="${d}" data-a="${m.id}">${scCell(rs[i])}</td>`).join('')}</tr>`;
   }).join('');
   $('#sc-body').innerHTML = team.length ? `<div class="scx"><table><thead><tr><th class="nm">Employee</th><th>Loc</th><th>Break</th>${head}</tr></thead><tbody>${body}</tbody></table></div>
     <p class="small muted" style="margin-top:8px">${scEdit() ? 'Pick a click mode above, then click cells. Loc / Break chips apply to the first week shown. ' : ''}WhatsApp duty days are not used for attendance (the agent is on WhatsApp, not the dialer).</p>`
-    : '<p class="muted">No one on the roster yet.</p>';
+    : '<p class="muted">No one on the schedule. Hidden people are under "Hidden".</p>';
 }
 async function scSave(cells, msg){
   const { data, error } = await sb.rpc('save_schedule', { p_cells: cells, p_source: 'crm' });
@@ -2661,6 +2664,8 @@ function scCellPayload(d, a, patch){
 }
 $('#sc-body').addEventListener('click', async e => {
   if (!scEdit() || SC.view !== 'matrix') return;
+  const hb = e.target.closest('[data-hide]');
+  if (hb) return scSetHidden(hb.dataset.hide, true);
   const chip = e.target.closest('.chip[data-meta]');
   if (chip) return scMetaEdit(chip);
   const td = e.target.closest('td[data-d]'); if (!td) return;
@@ -2727,6 +2732,24 @@ $('#sc-copy').onclick = async () => {
   if (!scPrompt(`Copy ${cells.length} days from the week of ${fmtD(prev)} into the week of ${fmtD(SC.start)}?` + (overwrite ? `\n${overwrite} filled days will be replaced.` : ''))) return;
   scSave(cells, 'Week copied ✓');
 };
+async function scSetHidden(id, hide){
+  const m = [...SC.team, ...(SC.hidden || [])].find(x => x.id === id); if (!m) return;
+  if (hide && !confirm(`Hide ${m.name} from the schedule?\n\nTheir shifts, attendance and history are kept. You can show them again from "Hidden".`)) return;
+  const { error } = await sb.rpc('set_on_schedule', { p_agent: id, p_on: !hide });
+  if (error) return toast(error.message);
+  toast(hide ? m.name + ' hidden from the schedule' : m.name + ' is back on the schedule ✓');
+  await refreshAgents(); loadSchedule();
+}
+function scHiddenRender(){
+  const h = SC.hidden || [], btn = $('#sc-hidden-btn'), box = $('#sc-hidden');
+  if (!btn) return;
+  btn.textContent = `Hidden (${h.length})`;
+  box.innerHTML = `<div class="small muted" style="margin-bottom:6px">Hidden from the schedule. Their shifts, attendance and history are kept — press <b>Show</b> to bring someone back.</div>`
+    + (h.length ? `<div class="row" style="gap:6px;flex-wrap:wrap">${h.map(m => `<span class="chip" style="cursor:default">${esc(m.name)}${m.active === false ? ' <span class="muted">(inactive)</span>' : ''} <button class="btn ghost sm" data-unhide="${m.id}" style="margin-left:6px;padding:2px 8px">Show</button></span>`).join('')}</div>` : '<span class="muted small">No one is hidden.</span>');
+}
+$('#sc-hidden-btn').onclick = () => $('#sc-hidden').classList.toggle('hide');
+$('#sc-hidden').onclick = e => { const b = e.target.closest('[data-unhide]'); if (b) scSetHidden(b.dataset.unhide, false); };
+
 $('#sc-add').onclick = async () => {
   const name = prompt('Full name (as it should appear on the schedule):'); if (!name) return;
   const email = prompt('Work e-mail (@thrivve.me) — they sign in to the CRM with it:'); if (!email) return;
